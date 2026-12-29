@@ -1,0 +1,431 @@
+\section{Stochastic Control and Execution}\label{sec:control}
+\indexresults{control}
+A trader who sells one share receives cash and gives up the chance to sell that share later. How fast should a fund sell a large position? How far from the mid should a limit order wait? How should a dealer move its quotes after a fill? Each question compares the gain from acting now with the change in the value of what remains. Dynamic programming puts both in the same units.
+
+\Cref{sec:dpp,sec:jumps} derive the equations for diffusions and for fills. \Cref{sec:toolkit} collects the method and the results. \Cref{sec:liqMO,sec:liqLO} sell a position with market orders and with limit orders. \Cref{sec:mm} quotes on both sides.
+
+\paragraph{Conventions and references.}
+The mid-price is $S$, inventory is $Q$ with current value $q$, cash is $X$ with current value $x$ and $\varrho$ is absolute risk aversion. Quotes and costs are in dollars per share. We follow Cartea, Jaimungal and Penalva \cite{CJP} and Gu\'eant \cite{Gueant}. \Cref{rmk:cjptypos} lists misprints in \cite{CJP}.
+
+
+\subsection{Dynamic programming}\label{sec:dpp}
+Optimizing over whole strategies at once is hard. The trick is to solve a family of problems, one for each starting time and state. The \textit{value function} gives the best expected reward from each of them.
+
+\paragraph{Dynamic programming principle (DPP).}
+Start with a scalar controlled diffusion, a running reward $f$ and a terminal reward $g$. If $X^u(t)=x$, define
+\begin{align*}
+  \dif X^u(s)&=\mu(s,X^u(s),u(s))\dif s+\sigma(s,X^u(s),u(s))\dif W(s),\\
+  H(t,x)&=\sup_{u\in\mathcal A_{t,T}}\E_{t,x}\!\left[
+    \int_t^T f(s,X^u(s),u(s))\dif s+g(X^u(T))\right].
+\end{align*}
+Admissible controls in $\mathcal A_{t,T}$ take values in a set $A$, use only available information and give well-defined states and integrable rewards. The state must contain all information needed for future decisions.
+
+Stop at a time $t'\in[t,T]$. No continuation can beat $H(t',X^u(t'))$. Conversely, after observing the state at $t'$ we can choose a continuation that is as close to optimal as we like \cite[p.~106]{CJP}. This is Bellman's principle,
+\begin{equation}\label{eq:dpp}
+  H(t,x)=\sup_{u\in\mathcal A_{t,T}}\E_{t,x}\!\left[
+    \int_t^{t'} f(s,X^u(s),u(s))\dif s+H(t',X^u(t'))\right].
+\end{equation}
+The value today is the reward collected until $t'$ plus the value then. Only the decisions up to $t'$ appear on the right.
+
+\paragraph{HJB equation and verification.}
+Hold the action fixed at $u$ for a short time $\Delta t$. The \textit{generator} gives the expected rate of change of a smooth function $v$ of the state,
+\[
+  \mathcal L_t^u v=\mu(t,x,u)\,\partial_xv+\tfrac12\sigma^2(t,x,u)\,\partial_{xx}v .
+\]
+By It\^o's lemma, the expected change of $H$ plus the running reward is $(\partial_t H+\mathcal L_t^u H+f)\Delta t+o(\Delta t)$. By \eqref{eq:dpp} it cannot be positive, and at an optimal action the first-order term vanishes.
+
+\begin{theorem}[Hamilton--Jacobi--Bellman (HJB) equation and verification]\label{thm:hjb}
+  Under the DPP and regularity conditions of \cite[pp.~108--112]{CJP}, a smooth value function satisfies the \textit{dynamic programming equation} (DPE)
+  \begin{equation}\label{eq:hjb}
+    \pdv{H}{t}(t,x) + \sup_{u\in A} \Big(\mathcal{L}^u_t H(t,x) + f(t,x,u)\Big) = 0, \qquad H(T,x) = g(x).
+  \end{equation}
+  Conversely, suppose a candidate $H$ is $C^{1,2}$ for $t<T$, continuous at $T$ and solves \eqref{eq:hjb}. Assume that along each admissible path the rewards are integrable and the It\^o integral for $H$ is a true martingale through $T$. If a maximizing feedback $u^*(t,x)$ exists and is admissible, $H$ is the value function and the feedback is optimal.
+\end{theorem}
+\begin{proof}[Verification]
+  Along any admissible path, $H(s,X^u(s))$ plus the reward collected from $t$ to $s$ has nonpositive drift by \eqref{eq:hjb}. Taking expectations at $T$ bounds the expected reward by $H(t,x)$. Under the maximizing feedback the drift is zero, so the bound is attained.
+\end{proof}
+
+The supremum now ranges over a single action instead of a whole strategy. This is the gain.
+
+\begin{example}[The Merton portfolio problem]\label{ex:merton}
+  Hold $\pi(t)$ dollars of a risky asset $S$ and invest the remaining wealth at rate $r$ \cite{Merton1969}. With constant parameters and $\sigma>0$, maximize the expected utility $\E[U(X^\pi(T))]$ of terminal wealth, where
+  \[
+    \dif S = \mu S\dif t + \sigma S\dif W, \qquad
+    \dif X^\pi = \big((\mu-r)\pi + rX^\pi\big)\dif t + \sigma\pi\dif W.
+  \]
+  With cross-variation $\dif[X^\pi, S] = \sigma^2\pi S\dif t$, the HJB equation for $H(t,x,S)$ is
+  \begin{multline*}
+    \left(\pdv{}{t} + rx\pdv{}{x} + \mu S\pdv{}{S} + \frac{1}{2}\sigma^2 S^2\pdv[2]{}{S}\right)H \\
+    + \sup_{\pi}\left\{\pi\left((\mu-r)\pdv{}{x} + \sigma^2 S\frac{\partial^2}{\partial x\,\partial S}\right)H + \frac{1}{2}\sigma^2\pi^2\pdv[2]{H}{x}\right\} = 0,
+  \end{multline*}
+  with $H(T,x,S)=U(x)$. The price level says nothing about future returns here, so try $H(t,x,S)=h(t,x)$ with $\partial_{xx}h<0$. With the market price of risk $\Theta=(\mu-r)/\sigma$ (\cref{sec:rnm}), the maximizer is $\pi^*=-(\Theta/\sigma)\,\partial_xh/\partial_{xx}h$. Substitution gives
+  \[
+    (\partial_t + rx\,\partial_x)h - \frac{\Theta^2}{2}\frac{(\partial_x h)^2}{\partial_{xx}h} = 0.
+  \]
+  For CARA utility $U(x)=-e^{-\varrho x}$ the solution is $h(t,x)=-\exp(-\Theta^2(T-t)/2-\varrho xe^{r(T-t)})$, and
+  \[
+    \pi^*(t) = \frac{e^{-r(T-t)}(\mu - r)}{\varrho\sigma^2}.
+  \]
+  The position in dollars does not depend on wealth. For $U(x)=\ln x$ the solution is $\ln x$ plus a function of time, and $\pi^*/x=(\mu-r)/\sigma^2$. This constant fraction is the \textit{Kelly rule}.
+\end{example}
+
+\practice The position is the excess drift divided by risk aversion times variance. Many rules for position sizes have this form. The weak point is the drift, the parameter we know least (\cref{rmk:sigvsmu}). A small error in $\mu$ gives a large error in the position. Practitioners shrink the estimated drift, cap the position or hold a fraction of the Kelly amount.
+
+
+\subsection{Controlled fills}\label{sec:jumps}
+A diffusion changes continuously. A fill sends inventory from $q$ to $q-1$ in a single jump. The trader does not choose when it happens, only how likely it is.
+
+A Poisson process $N$ of rate $\lambda$ has independent increments and $\Prob(N(t)=n)=e^{-\lambda t}(\lambda t)^n/n!$, and $N(t)-\lambda t$ is a martingale. More generally, let the rate $\lambda(t,n,u)$ depend on the current count and on the control. The generator is the rate times the change in value,
+\[
+  \mathcal{L}^u_t h(t,n) = \lambda(t,n,u)\big(h(t,n+1) - h(t,n)\big).
+\]
+
+\begin{example}[Round trips with one quote]\label{ex:roundtrip}
+  We offer one share at offset $u$ above a constant mid. Market buy orders arrive at rate $\Lambda$ and reach our offer with probability $e^{-\kappa u}$. After each sale we buy the share back at half the spread, $s/2$, above the mid. A round trip earns $u-s/2$. For cash $x$ and count $n$ the DPE is
+  \[
+    \partial_t H+\sup_{u\ge s/2}\Lambda e^{-\kappa u}\big(H(t,x+u-s/2,n+1)-H(t,x,n)\big)=0,\qquad H(T,x,n)=x.
+  \]
+  Try $H=x+h(t)$. The profit rate $\Lambda e^{-\kappa u}(u-s/2)$ balances the gain per fill against the fill rate. Its derivative has the sign of $1-\kappa(u-s/2)$, so
+  \[
+    u^*=\frac s2+\frac1\kappa,\qquad
+    H(t,x,n) = x + \frac{\Lambda}{\kappa}\,e^{-\kappa(s/2 + 1/\kappa)}(T-t).
+  \]
+  The value is linear in the time left because every moment offers the same bet.
+\end{example}
+
+The markup $1/\kappa$ is the monopoly markup of economics. It is large when buyers are insensitive to the price. Every optimal quote below equals $1/\kappa$ plus corrections for inventory, time and adverse selection.
+
+
+\subsection{The method in five steps}\label{sec:toolkit}
+The models of this section are solved in the same way. \Cref{tab:controlmodels} lists their answers.
+\begin{enumerate}[label=\arabic*.]
+  \item \textit{Objective.} Take terminal cash plus inventory valued at the mid, less a penalty $\alpha q^2$ on the inventory left at $T$ and a running penalty $\phi q^2$ per unit of time.
+  \item \textit{HJB equation.} Write $\partial_tH+\sup_u(\mathcal L^uH+f)=0$. A Brownian mid contributes $\frac12\sigma^2\partial_{SS}H$. Trading at rate $\nu$ contributes $-\nu\,\partial_qH$ and the cash flow. A quote contributes its fill rate times the change of $H$. The right to stop turns the equation into a maximum of two terms.
+  \item \textit{Feedback.} Maximize over the action pointwise. A trading rate leads to a derivative in $q$ and a quote to a difference in $q$.
+  \item \textit{Ansatz.} Try $H=x+qS+h(t,q)$. The first two terms are wealth at the mid. The function $h$ is the value of trading optimally from now on.
+  \item \textit{Solution.} Quadratic costs make $h$ quadratic in $q$, with a Riccati equation for its coefficient. Exponential fill rates give a linear system for $\omega=e^{\kappa h}$. Verify the result with \cref{thm:hjb}.
+\end{enumerate}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.45}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.24\linewidth}>{\raggedright\arraybackslash}p{0.42\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}@{}}
+    \toprule
+    Problem & Optimal action & What decides it \\
+    \midrule
+    Portfolio, CARA (\cref{ex:merton}) & $\pi^*=e^{-r(T-t)}(\mu-r)/(\varrho\sigma^2)$ & drift against risk \\
+    One quote (\cref{ex:roundtrip}) & $u^*=s/2+1/\kappa$ & gain against fill rate \\
+    Market orders (\cref{thm:ac}) & $\nu^*=q\,\gamma\coth(\gamma(T-t))$, $\gamma=\sqrt{\phi/k}$, if completion is forced & impact against price risk \\
+    Limit orders (\cref{ex:liqLO}) & $\delta^*=\frac1\kappa+h(t,q)-h(t,q-1)$ & price against execution risk \\
+    Limit and market orders (\cref{ex:liqLOMO}) & sell at once when $h(t,q-1)-h(t,q)=\xi$ & waiting against the half-spread $\xi$ \\
+    Market making (\cref{thm:mm}) & $\delta^{\pm,*}=\frac1{\kappa^\pm}+\varepsilon^\pm+h(t,q)-h(t,q\mp1)$ & spread against inventory and adverse selection \\
+    \bottomrule
+  \end{tabular}
+  \caption{The models of this section. In the last three rows, $h(t,q)-h(t,q-1)$ is the value of keeping one more share. It falls as inventory grows, so a trader with more shares asks for less.}
+  \label{tab:controlmodels}
+\end{table}
+
+
+\subsection{Liquidation with market orders}\label{sec:liqMO}
+How much does trading twice as fast cost? Suppose an investor sells at rate $\nu(t)\ge0$. With inventory $Q^\nu$, cash $X^\nu$ and mid $S^\nu$,
+\begin{align*}
+  \dif Q^\nu&=-\nu\dif t, &\dif S^\nu&=-b\nu\dif t+\sigma\dif W,\\
+  \hat S^\nu&=S^\nu-k\nu, &\dif X^\nu&=\nu\hat S^\nu\dif t .
+\end{align*}
+\textit{Permanent impact} $b\nu$ moves the mid. \textit{Temporary impact} $k\nu$ affects only the execution price $\hat S^\nu$. A constant half-spread would add the same cost to every one-way schedule, so we leave it out. Doubling the rate quadruples the cost per unit of time, $k\nu^2$. Selling the same quantity in half the time therefore doubles the temporary cost.
+
+\begin{example}[Temporary impact only]\label{ex:liqtemp}
+  Sell $\mathfrak{N}$ shares by $T$ with $b=0$. The maximum expected proceeds $H(t,S,q)$ satisfy
+  \[
+    \partial_t H + \frac{1}{2}\sigma^2\partial_{SS}H + \sup_\nu\big\{(S - k\nu)\nu - \nu\partial_q H\big\} = 0,
+  \]
+  with $H(t,S,0)=0$ and $H(t,S,q)\to-\infty$ as $t\uparrow T$ for $q>0$. The maximizer is $\nu^*=(S-\partial_q H)/(2k)$. The solution is $H=qS-kq^2/(T-t)$, which gives
+  \[
+    \nu^*(t,q)=\frac{q}{T-t},\qquad Q^*(t)=\mathfrak{N}(1-t/T).
+  \]
+  This is TWAP. The rate is constant and the cost is $k\mathfrak N^2/T$.
+\end{example}
+
+\begin{example}[A finite terminal penalty]\label{ex:acqpen}
+  Now buy $\mathfrak{N}$ shares, starting with none. The shortfall $Y(t)=\mathfrak{N}-Q^\nu(t)$ satisfies $\dif Y=-\nu\dif t$. A block purchase at $T$ costs $Y(T)S(T)+\alpha Y(T)^2$ with $\alpha>0$. The minimum expected cost $H(t,S,y)$ satisfies
+  \[
+    \partial_t H + \frac{1}{2}\sigma^2\partial_{SS}H + \inf_\nu\big\{(S + k\nu)\nu - \nu\partial_y H\big\} = 0, \qquad H(T,S,y) = yS + \alpha y^2 .
+  \]
+  Setting $H = yS + h_2(t)y^2$ gives $h_2' = h_2^2/k$ with $h_2(T)=\alpha$, hence
+  \[
+    \nu^* = \frac{\mathfrak{N}}{T + k/\alpha}, \qquad Q^{\nu^*}(t) = \frac{t}{T + k/\alpha}\,\mathfrak{N}.
+  \]
+  The final block contains the fraction $(k/\alpha)/(T+k/\alpha)$ of the order. For $k/\alpha=T/4$ one fifth waits until $T$. As $\alpha\to\infty$ the schedule tends to TWAP.
+\end{example}
+
+These schedules minimize expected cost. A seller who dislikes risk also cares about the time spent exposed to price changes. Integration by parts gives
+\[
+  \dif(X^\nu+Q^\nu S^\nu)=-(k\nu^2+bQ^\nu\nu)\dif t+\sigma Q^\nu\dif W .
+\]
+For a deterministic schedule the variance of the result is $\sigma^2\int_0^T Q^\nu(t)^2\dif t$. A running penalty on squared inventory is therefore a penalty on variance.
+
+\begin{theorem}[Almgren--Chriss liquidation]\label{thm:ac}
+  Start with $\mathfrak N$ shares. Let $k>0$, $b,\phi\ge0$ and $a=\alpha-b/2\ge0$. Among nonnegative square-integrable sale rates that keep inventory nonnegative, maximize
+  \[
+    \E\!\left[X^\nu(T)+Q^\nu(T)S^\nu(T)-\alpha Q^\nu(T)^2
+    -\phi\int_0^T Q^\nu(t)^2\dif t\right].
+  \]
+  For $\gamma=\sqrt{\phi/k}$ put $D(u)=\cosh(\gamma u)+a\sinh(\gamma u)/(k\gamma)$, taking $D(u)=1+au/k$ when $\gamma=0$. The optimal feedback and inventory are
+  \begin{equation}\label{eq:ac-general}
+    \nu^*(t,q)=q\,\frac{D'(T-t)}{D(T-t)},\qquad
+    Q^*(t)=\mathfrak N\,\frac{D(T-t)}{D(T)} .
+  \end{equation}
+  Forced completion ($\alpha\to\infty$) gives the schedule of \cite{AlmgrenChriss2000} in continuous time,
+  \begin{equation}\label{eq:ac-classic}
+    Q^*(t)=\mathfrak N\,\frac{\sinh(\gamma(T-t))}{\sinh(\gamma T)}
+    \quad(\gamma>0),\qquad Q^*(t)=\mathfrak N(1-t/T)\quad(\gamma=0).
+  \end{equation}
+\end{theorem}
+\begin{proof}
+  The idea is to remove permanent impact first. Since $\dif(Q^2)=-2Q\nu\dif t$, it costs $b(q^2-Q(T)^2)/2$ from current inventory $q$. The term $bq^2/2$ is fixed. What remains is to minimize the terminal cost $aQ(T)^2$ plus the running cost $k\nu^2+\phi Q^2$.
+
+  With $u=T-t$ time remaining, write the minimum cost as $B(u)q^2$. The HJB equation is
+  \[
+    B'(u)q^2=\phi q^2+\min_{\nu\ge0}\{k\nu^2-2B(u)q\nu\},
+    \qquad B(0)=a .
+  \]
+  For $B\ge0$ the minimizer is $\nu=Bq/k$, hence $B'=\phi-B^2/k$. The function $B=kD'/D$ solves this equation because $D''=\gamma^2D$, $D(0)=1$ and $D'(0)=a/k$. It is nonnegative. Integrating $\dif Q=-\nu\dif t$ and letting $\alpha\to\infty$ gives the two schedules.
+\end{proof}
+
+When completion is forced, permanent impact costs $b\mathfrak N^2/2$ for every schedule and drops out. Urgency alone decides how much faster to sell (\cref{fig:ac}). \Cref{tab:ac-ingredients} shows the effect of each assumption. An investor who maximizes CARA utility of the same terminal wealth obtains the same policy with $\phi=\varrho\sigma^2/2$ \cite[p.~151]{CJP}. For deterministic schedules this follows from the Gaussian certainty equivalent, mean less $\varrho/2$ times variance.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.28}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.27\linewidth}>{\raggedright\arraybackslash}p{0.28\linewidth}>{\raggedright\arraybackslash}p{0.37\linewidth}@{}}
+    \toprule
+    Ingredient & Optimal inventory $Q^*(t)/\mathfrak{N}$ & Lesson \\
+    \midrule
+    Temporary impact, forced sale & $1-t/T$ & The convex cost is smallest at a constant rate. \\
+    Terminal penalty $\alpha$, $b=\phi=0$ & $1-t/(T+k/\alpha)$ & A fraction $k/(\alpha T+k)$ waits for the final block. \\
+    Permanent impact, forced sale & unchanged & Every schedule pays $b\mathfrak N^2/2$. \\
+    Urgency $\phi>0$, forced sale & $\sinh(\gamma(T-t))/\sinh(\gamma T)$ & Sales move earlier on the time scale $1/\gamma=\sqrt{k/\phi}$. \\
+    Order-flow signal $\mu(t)$ & depends on the path of $\mu$ & Net buying slows the seller down. \\
+    \bottomrule
+  \end{tabular}
+  \caption{What each assumption does to the schedule.}
+  \label{tab:ac-ingredients}
+\end{table}
+
+The condition $a\ge0$ matters. If $\alpha<b/2$, the final block is too cheap, and the trader waits for it. The policy \eqref{eq:ac-general} would then ask the seller to buy, which solves a different problem.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{pic/almgren-chriss.pdf}
+  \caption{With forced completion \eqref{eq:ac-classic}, a high $\gamma T$ concentrates sales near the start. The corresponding point on the right shows the cost of reducing uncertainty. TWAP has normalized expected cost $1$ and normalized standard deviation $1/\sqrt{3}$.}
+  \label{fig:ac}
+\end{figure}
+
+\begin{remark}[A signal about order flow]\label{rmk:orderflow}
+  Suppose other traders' net buying pressure $\mu$ moves the mid, $\dif S^\nu=b(\mu-\nu)\dif t+\sigma\dif W$, and decays on average, $\E_t[\mu(u)]=e^{-\beta(u-t)}\mu(t)$. If the trading rate may have either sign, the optimal rate is \cite[\S 7.3]{CJP}
+  \[
+    \nu^*(t,q,\mu)=q\,\frac{D'(T-t)}{D(T-t)}-\frac{b}{2k}\,\mu\int_t^T e^{-\beta(u-t)}\,\frac{D(T-u)}{D(T-t)}\dif u .
+  \]
+  The integral discounts the future drift twice, by the decay of the signal and by the fraction of today's inventory still held at time $u$. Net buying tells the seller to slow down and wait for better prices. The adjustment vanishes at $T$. If the formula asks for buying, a trader who may only sell must solve the constrained problem.
+\end{remark}
+
+\practice Implementation-shortfall algorithms start from this model. Set $\phi$ from risk aversion and volatility and $k$ from measured costs. The schedule depends on them only through $\gamma=\sqrt{\phi/k}$, so an error of a factor of two in $k$ changes the time scale by a factor of $1.4$. Two assumptions fail in real markets. Measured impact is concave in size, and it decays slowly instead of at once (\cref{sec:impact}). Liquidity also varies over the day, so the schedule usually runs in volume time.
+
+
+\subsection{Liquidation with limit orders}\label{sec:liqLO}
+A market order controls the time of a trade. A limit order controls the price and leaves the time to chance. Suppose the mid is $S(t)=S(0)+\sigma W(t)$ and an offer at $S(t)+\delta(t)$ fills one share at intensity $\lambda e^{-\kappa\delta(t)}$ with $\lambda,\kappa>0$.
+
+For $\delta\ge0$ we can picture buy orders that arrive at rate $\lambda$ and reach the offer with probability $e^{-\kappa\delta}$. The closed forms below allow negative offsets. Then $e^{-\kappa\delta}$ exceeds one and only scales the intensity. A venue that forbids negative offsets changes the problem at the boundary.
+
+\begin{example}[Limit orders only]\label{ex:liqLO}
+  Sell $\mathfrak{N}$ shares one at a time until $T$, then sell the rest at $S(T)-\alpha Q(T)$ per share, $\alpha\ge0$. A fill changes cash by $S+\delta$ and inventory by $-1$. For $q>0$ the value of expected final cash satisfies
+  \[
+    \partial_t H + \frac{1}{2}\sigma^2\partial_{SS}H
+    + \sup_\delta\Big\{\lambda e^{-\kappa\delta}\big(H(t, x+S+\delta, S, q-1) - H(t,x,S,q)\big)\Big\} = 0,
+  \]
+  with $H(t,x,S,0)=x$ and $H(T,x,S,q)=x+q(S-\alpha q)$. In $H=x+qS+h(t,q)$ a fill adds $\delta$ to wealth at the mid and changes the continuation value by $h(t,q-1)-h(t,q)$. As in \cref{ex:roundtrip}, the product of fill rate and gain is largest at
+  \[
+    \delta^*(t,q)=\frac{1}{\kappa}+h(t,q)-h(t,q-1).
+  \]
+  Near $T$ the offset approaches $1/\kappa-\alpha(2q-1)$. The second term is the penalty saved by selling one share.
+
+  With $h=\kappa^{-1}\ln\omega$ the equation becomes linear,
+  \[
+    \partial_t\omega(t,q)=-\lambda e^{-1}\omega(t,q-1),\qquad
+    \omega(t,0)=1,\qquad \omega(T,q)=e^{-\kappa\alpha q^2}.
+  \]
+  Integrating for $q=1,2,\dots$ in turn gives \cite[p.~188]{CJP}
+  \[
+    \omega(t,q) = \sum_{n=0}^q \frac{(\lambda e^{-1}(T-t))^n}{n!}\,e^{-\kappa\alpha(q-n)^2},
+    \qquad
+    \delta^*(t,q) = \frac{1}{\kappa}\left(1 + \ln\frac{\omega(t,q)}{\omega(t,q-1)}\right).
+  \]
+  A larger inventory or a shorter horizon lowers the offer. For large $z=\lambda e^{-1}(T-t)$ and fixed $q$, the two leading powers give
+  \[
+    \frac{\omega(t,q)}{\omega(t,q-1)}=\frac{z+e^{-\kappa\alpha}}{q}+O(z^{-1}).
+  \]
+  The offset then grows without bound, but only like the logarithm of the time left. A running penalty $\phi q^2$ keeps it bounded. CARA utility leads to a similar recursion \cite[\S 8.3]{CJP}.
+\end{example}
+
+\begin{example}[Limit and market orders together]\label{ex:liqLOMO}
+  Let the seller also send market orders for one share at $S-\xi$, at any time before $T$. The running penalty is $\phi q^2$ and the terminal cost relative to the mid is $q(\xi+\alpha q)$ with $\alpha>0$. At each instant the seller can keep quoting or sell at once. The equation becomes a \textit{quasi-variational inequality} (QVI),
+  \begin{align*}
+    \max\Big\{
+      &\partial_t H + \frac{1}{2}\sigma^2\partial_{SS}H - \phi q^2
+       + \sup_\delta\big\{\lambda e^{-\kappa\delta}\big(H(t,x+S+\delta,S,q-1) - H\big)\big\}; \\
+      &H(t,x+S-\xi,S,q-1) - H
+    \Big\} = 0 .
+  \end{align*}
+  Both entries are nonpositive and at least one is zero. While quoting, the feedback $\delta^*=1/\kappa+h(t,q)-h(t,q-1)$ still applies. The seller crosses the spread when the first share costs as much to keep as to sell,
+  \[
+    h(t, q-1) - h(t, q) = \xi.
+  \]
+  The option to sell bounds the left side by $\xi$, so $\delta^*\ge1/\kappa-\xi$ while quoting.
+
+  Holding $q$ shares until $T$ costs $q\xi+\alpha q^2$. Selling them one by one just before $T$ costs only $q\xi$. The value just before $T$ is therefore higher than the stated terminal value, $h(T^-,q)=-q\xi$. This jump is called \textit{face-lifting}. For one share, set $\omega=e^{\kappa h}$, $u=T-t$ and $\tilde\lambda=\lambda/e$. Then
+  \[
+    \omega(t,1)=\max\left\{e^{-\kappa\xi},\
+       e^{-\kappa\xi}e^{-\kappa\phi u}+\tilde\lambda\int_0^u e^{-\kappa\phi s}\dif s\right\}.
+  \]
+  The first entry means selling at once and the second means waiting. Waiting loses when $\phi>\tilde\lambda e^{\kappa\xi}/\kappa$. An impatient seller never posts a limit order. For more shares solve the obstacle problems one after the other in $q$ \cite[pp.~200--203]{CJP}.
+\end{example}
+
+\practice Estimate $\kappa$ and $\lambda$ by regressing the logarithm of the fill rate on the distance from the mid. The model treats offsets as continuous, allows one active order and ignores the queue. For a large-tick stock an offset of $1.4$ ticks does not exist. The real choice is to cross the spread, join the queue at the touch or wait one level behind, and each has its own fill process \cite{Gueant}. The logic of the rule survives. Start patient, and become more eager as time runs out or inventory stays high.
+
+
+\subsection{Market making}\label{sec:mm}
+A dealer trades on both sides. A purchase adds to inventory and a sale reduces it, so the two quotes need two different values of a share. We use $+$ for a customer who buys at the dealer's ask and $-$ for a customer who sells at the dealer's bid.
+
+\paragraph{Inventory and wealth.}
+Quote $S+\delta^+$ at the ask and $S-\delta^-$ at the bid. Fills $N^\pm$ of one share arrive with intensities $a^\pm=\lambda^\pm e^{-\kappa^\pm\delta^\pm}$. Inventory stays between $\underline q<0<\bar q$, so $a^+=0$ at $\underline q$ and $a^-=0$ at $\bar q$. Then
+\begin{align*}
+  \dif Q&=\dif N^--\dif N^+,\\
+  \dif X&=(S(t^-)+\delta^+)\dif N^+-(S(t^-)-\delta^-)\dif N^-.
+\end{align*}
+The dealer maximizes expected terminal wealth $X(T)+Q(T)S(T)$ less a terminal penalty $\alpha Q(T)^2$ and a running penalty $\phi\int_t^T Q(u)^2\dif u$. For a Brownian mid the HJB equation has one jump term for each side,
+\[
+  0=\partial_t H+\tfrac12\sigma^2\partial_{SS}H-\phi q^2
+    +\sum_{j\in\{+,-\}}\sup_{\delta^j} a^j(H^j-H),
+\]
+where $H^+=H(t,x+S+\delta^+,S,q-1)$ and $H^-=H(t,x-S+\delta^-,S,q+1)$. At $T$, $H=x+qS-\alpha q^2$.
+
+\paragraph{Adverse selection.}
+Suppose every market buy order moves the mid up by $\varepsilon^+$ on average and every market sell order moves it down by $\varepsilon^-$, whether or not it reaches our quote. The mid then drifts at the expected rate
+\[
+  \mu_S=\lambda^+\varepsilon^+-\lambda^-\varepsilon^- .
+\]
+The dealer's inventory earns $q\mu_S$ per unit of time. A filled ask misses the rise on the share just sold, and a filled bid suffers the fall on the share just bought. Each fill therefore adds $\delta^\pm-\varepsilon^\pm$ to wealth at the mid. With $H=x+qS+h(t,q)$ the equation reduces to
+\[
+  0=\partial_t h+q\mu_S-\phi q^2+
+     \sum_{\pm}\sup_{\delta^\pm}a^\pm
+       \big[\delta^\pm-\varepsilon^\pm+h(t,q\mp1)-h(t,q)\big].
+\]
+If $e^{-\kappa\delta}$ is read as a probability, offsets must be nonnegative. The theorem allows any offset and reads $a^\pm$ as fill intensities, with the drift $\mu_S$ held fixed as the quotes change.
+
+\begin{theorem}[Optimal market-making quotes]\label{thm:mm}
+  With unrestricted offsets, the optimal ask and bid offsets are
+  \begin{align}
+    \delta^{+,*}(t,q) &= \frac{1}{\kappa^+} + \varepsilon^+ + h(t,q) - h(t,q-1), \qquad q > \underline{q}, \label{eq:mm-ask}\\
+    \delta^{-,*}(t,q) &= \frac{1}{\kappa^-} + \varepsilon^- + h(t,q) - h(t,q+1), \qquad q < \bar{q}. \label{eq:mm-bid}
+  \end{align}
+  No ask is quoted at $\underline q$ and no bid at $\bar q$. If $\kappa^\pm=\kappa$, order inventories from $\bar q$ down to $\underline q$ and write $\omega_q(t)=e^{\kappa h(t,q)}$. Then
+  \begin{equation}\label{eq:mm-expm}
+    \omega(t) = e^{\bm A(T-t)}z, \qquad z_q = e^{-\alpha\kappa q^2},
+  \end{equation}
+  where $\bm A$ is tridiagonal with diagonal $\kappa(q\mu_S-\phi q^2)$, superdiagonal $\lambda^+e^{-1-\kappa\varepsilon^+}$ and subdiagonal $\lambda^-e^{-1-\kappa\varepsilon^-}$ \cite[\S 10.2, \S 10.4]{CJP}.
+\end{theorem}
+\begin{proof}
+  On either side the maximization has the form $\max_\delta\lambda e^{-\kappa\delta}(\delta-c)$ with $c=\varepsilon^\pm+h(t,q)-h(t,q\mp1)$. The optimum is $\delta=c+1/\kappa$, and the optimized gain is $\lambda e^{-1-\kappa c}/\kappa$. Multiply the reduced equation by $\kappa\omega_q$. Since $e^{-\kappa c}\omega_q=e^{-\kappa\varepsilon^\pm}\omega_{q\mp1}$, it becomes $\partial_t\omega+\bm A\omega=0$.
+\end{proof}
+
+Each offset in \eqref{eq:mm-ask} and \eqref{eq:mm-bid} has three parts (\cref{fig:as}). The markup $1/\kappa^\pm$ pays for the service, $\varepsilon^\pm$ covers adverse selection and the difference of $h$ prices the inventory. These are the three parts of the spread in \cref{sec:spread}. If offsets must be nonnegative, replace $c+1/\kappa$ by its positive part inside the equation. Clipping the final quotes is not the same, because the constraint also changes $h$.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{pic/avellaneda-stoikov.pdf}
+  \caption{Optimal quotes relative to the mid for $\bar q=-\underline q=5$, $\lambda^\pm=5$, $\kappa=1.5$, $\alpha=0.02$ and $T-t=1$. On the left, both quotes fall as inventory rises, and one side disappears at the limit. On the right, adverse selection raises the ask offset. Under high urgency the unrestricted offer at $q=5$ falls below the mid.}
+  \label{fig:as}
+\end{figure}
+
+\begin{remark}[Quotes far from the horizon]\label{rmk:statquotes}
+  For large $c$ the matrix $\bm A+c\bm I$ is nonnegative and irreducible with positive diagonal. By the Perron--Frobenius theorem, $\bm A$ has a simple eigenvalue $\lambda_1$ with largest real part and a positive eigenvector $v$. As $T-t$ grows, the solution \eqref{eq:mm-expm} approaches a positive multiple of $e^{\lambda_1(T-t)}v$. The growth factor cancels in ratios, so
+  \[
+    \delta^{\pm,*}(q) \longrightarrow \frac{1}{\kappa}\left(1 + \ln\frac{v_q}{v_{q\mp 1}}\right) + \varepsilon^\pm.
+  \]
+  These \textit{stationary quotes} depend on inventory alone and suit a dealer without a fixed horizon. Gu\'eant, Lehalle and Fernandez-Tapia \cite{GLFT2013} derive a related result for exponential utility.
+\end{remark}
+
+\begin{remark}[Reservation price of Avellaneda and Stoikov]\label{rmk:AS}
+  To see the effect of inventory, let $\alpha=\varepsilon^\pm=0$ and $\kappa^\pm=\kappa$. Approximate $h(t,q)$ by $-\phi(T-t)q^2$, the cost of holding the inventory to maturity. Then
+  \[
+    \delta^{+,*} \approx \frac{1}{\kappa} - \phi(T-t)(2q-1), \qquad
+    \delta^{-,*} \approx \frac{1}{\kappa} + \phi(T-t)(2q+1).
+  \]
+  The two quotes center on $r(t,q)=S-2\phi(T-t)q$ and are $2/\kappa+2\phi(T-t)$ apart. A dealer with a long position lowers the ask to sell sooner and lowers the bid to buy less. Avellaneda and Stoikov \cite{AvellanedaStoikov2008} start from CARA utility and obtain
+  \[
+    r(t,q)=S-q\varrho\sigma^2(T-t),\qquad
+    \delta^++\delta^-\approx\varrho\sigma^2(T-t)+\frac{2}{\varrho}\ln\left(1+\frac{\varrho}{\kappa}\right).
+  \]
+  Setting $\phi=\varrho\sigma^2/2$ matches the two centers, and the two spreads agree as $\varrho\downarrow0$. The exact policies of the two models are not the same.
+\end{remark}
+
+\begin{example}[Moving both quotes after a fill]\label{ex:quoteskew}
+  Take a mid of $100$, $1/\kappa=0.50$ and $\phi(T-t)=0.05$ in the approximation of \cref{rmk:AS}.
+  \begin{center}
+    \small
+    \begin{tabular}{@{}rrrrr@{}}
+      \toprule
+      Inventory $q$ & Bid & Quote center & Ask & Spread \\
+      \midrule
+      $-3$ & $99.75$ & $100.30$ & $100.85$ & $1.10$ \\
+      $0$  & $99.45$ & $100.00$ & $100.55$ & $1.10$ \\
+      $3$  & $99.15$ & $99.70$  & $100.25$ & $1.10$ \\
+      \bottomrule
+    \end{tabular}
+  \end{center}
+  A purchase of three shares from a flat position lowers both quotes by $0.30$. The next sale becomes more likely and the next purchase less likely.
+\end{example}
+
+\practice The model answers two questions. How wide should the quotes be? Wide enough for the markup and for adverse selection, which markouts measure (\cref{sec:costs}). Where should they be centered? At the reservation price, which moves against the inventory. Traders often replace the mid by the micro-price (\cref{sec:fairprice}), so that short-term signals also move the center. The model leaves out queues, the tick, fees, latency and competitors. For large-tick stocks a simpler model decides only whether to post at the touch on both sides, one side or neither \cite[\S 10.2.2]{CJP}.
+
+\begin{remark}[Misprints in the reference]\label{rmk:cjptypos}
+  Three formulas in this section differ from \cite{CJP}.
+  \begin{itemize}
+    \item In the Merton problem, pp.~110--111 omit the drift $\mu S\,\partial_S$, write $\sigma\,\partial_{xS}$ for $\sigma^2 S\,\partial_{xS}$ and write $\Theta/(2\sigma)$ for $\Theta^2/2$. The optimal position is not affected, because $h$ does not depend on $S$ and the time factor cancels in $\partial_xh/\partial_{xx}h$.
+    \item In \cref{ex:acqpen} the fraction left to the final block increases with $k/\alpha$. Page~143 says that it decreases.
+    \item In \cref{ex:liqLO}, p.~191 keeps only the leading term of the denominator and writes $z/q+e^{-\kappa\alpha}$ for the ratio $(z+e^{-\kappa\alpha})/q$. For $q\ge2$ this changes $\delta^*$ by a term of order $1/(T-t)$.
+  \end{itemize}
+\end{remark}
+
+\begin{recap}{control}{Stochastic control and execution}
+  \begin{itemize}
+    \item \textit{Dynamic programming.} Compare the reward now plus the change in continuation value across actions. Verify a candidate by bounding every strategy and attaining the bound.
+    \item \textit{Portfolio.} CARA utility gives $\pi^*=e^{-r(T-t)}(\mu-r)/(\varrho\sigma^2)$ dollars. Logarithmic utility gives the Kelly fraction $(\mu-r)/\sigma^2$.
+    \item \textit{Market orders.} A constant rate minimizes quadratic impact. Price risk moves sales earlier on the time scale $\sqrt{k/\phi}$. Under forced completion, linear permanent impact costs the same for every schedule.
+    \item \textit{Limit orders.} The offset is $1/\kappa$ plus the value of keeping the share. Cross the spread when keeping a share costs as much as selling it at once.
+    \item \textit{Market making.} Each offset is markup plus adverse selection plus an inventory term. A long dealer lowers both quotes. Equal decay rates turn the problem into a linear system.
+  \end{itemize}
+\end{recap}
+
+\begin{review}
+  \qa{Why is TWAP optimal in the simplest liquidation problem?}
+     {By Jensen's inequality, $k\int_0^T\nu^2\dif t$ is smallest at a constant rate for a fixed total. Price risk, a drift or changing liquidity alter the schedule.}
+  \qa{Why does linear permanent impact drop out of the forced schedule?}
+     {Since $\dif Q=-\nu\dif t$, $\int_0^T bQ\nu\dif t=b\mathfrak N^2/2$ whenever $Q(T)=0$.}
+  \qa{When does a running penalty match CARA risk aversion?}
+     {In the Brownian model with market orders, $\phi=\varrho\sigma^2/2$ gives the same schedule. In market making it matches the approximate quote centers (\cref{rmk:AS}).}
+  \qa{Where does the markup $1/\kappa$ come from?}
+     {At the maximum of $(\delta-c)e^{-\kappa\delta}$, the net gain per fill is $\delta-c=1/\kappa$.}
+  \qa{Why can the value jump at the terminal time?}
+     {Selling just before $T$ costs $\xi q$. Holding until $T$ costs $\alpha q^2$ more (\cref{ex:liqLOMO}).}
+  \qa{How does a dealer with a long position reduce its risk?}
+     {It lowers both quotes. Buyers are attracted and further purchases become less likely.}
+  \qa{Why watch the mid after a bid fills?}
+     {If it tends to fall, the fills are adversely selected. The offset must cover the average fall $\varepsilon^-$.}
+  \qa{What if the optimal ask offset is negative?}
+     {The intensity model allows it. If $e^{-\kappa\delta}$ is a probability, impose $\delta\ge0$ inside the optimization.}
+  \qa{Why do continuous offsets work poorly for a one-tick spread?}
+     {Only a few prices exist, and the fill rate depends on the place in the queue.}
+\end{review}

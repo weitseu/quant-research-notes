@@ -1,0 +1,829 @@
+\section{Statistics}\label{sec:stats}
+\indexresults{stats}
+A backtest reports a monthly Sharpe ratio of $0.20$ over five years. How surprising would this be if the strategy had zero expected excess return? If the true ratio were $0.20$, how often would five years of data reveal it? The same number appears in both questions. In the first it is an observation, in the second a property of the population.
+
+The link is the \textit{sampling distribution}, the law of an estimate across repeated samples. \Cref{sec:sampling,sec:asymptotics,sec:estimation} develop this law and use it to compare estimators. \Cref{sec:testing,sec:pvalues,sec:lst,sec:ci,sec:sharpe} turn it into tests and intervals, then answer the opening questions. \Cref{sec:ols,sec:olsfail,sec:pca} consider several variables at once, first to explain a response and then to summarize joint variation.
+
+\paragraph{Conventions and references.}
+Unless stated otherwise, $X_1,\dots,X_n$ are independent and identically distributed (i.i.d.) with density or mass function $f_\te$, where $\te\in\Theta$. Subscripts on $\Prob_\te$, $\E_\te$ and $\Var_\te$ specify the parameter. We use \textit{upper} quantiles, so $\Prob(Z>z_a)=a$ for $Z\sim\cN(0,1)$, with $z_{0.05}\approx1.645$ and $z_{0.025}\approx1.96$. The same convention applies to $t_{k,a}$ and $\chi^2_{k,a}$. We follow \cite{CB}.
+
+
+\subsection{Sampling distributions}\label{sec:sampling}
+A \textit{statistic} $T(X_1,\dots,X_n)$ is a function of the random sample that can be computed without knowing $\te$. When we use it to estimate $\tau(\te)$, we call $T$ an \textit{estimator} and its realized value $T(x_1,\dots,x_n)$ an \textit{estimate}. The estimator is \textit{unbiased} if $\E_\te[T]=\tau(\te)$ for every $\te$.
+
+The \textit{sample mean} and \textit{sample variance} are
+\[
+  \bar{X} = \frac{1}{n}\sum_{i=1}^n X_i,
+  \qquad
+  S^2 = \frac{1}{n-1}\sum_{i=1}^n (X_i - \bar{X})^2.
+\]
+For $n\ge2$ and $\sigma^2<\infty$ these estimate the population mean $\mu$ and variance $\sigma^2$ without bias. With finite fourth central moment $\mu_4=\E[(X_1-\mu)^4]$, their first two moments satisfy
+\[
+  \E[\bar{X}] = \mu, \quad
+  \Var(\bar{X}) = \frac{\sigma^2}{n}, \quad
+  \E[S^2] = \sigma^2, \quad
+  \Var(S^2) = \frac{1}{n}\!\left(\mu_4 - \frac{n-3}{n-1}\sigma^4\right).
+\]
+Why the divisor $n-1$? Expanding around $\bar X$ gives
+\[
+  \sum_i(X_i-\mu)^2=\sum_i(X_i-\bar X)^2+n(\bar X-\mu)^2.
+\]
+The left side has expectation $n\sigma^2$ and the final term has expectation $n\Var(\bar X)=\sigma^2$. This leaves $(n-1)\sigma^2$ for the sum of squared deviations. Fitting the mean consumes one \textit{degree of freedom} because $\sum_i(X_i-\bar X)=0$.
+
+The \textit{standard deviation} $\sigma$ describes dispersion across observations. The \textit{standard error} of the mean, $\sigma/\sqrt{n}$, describes dispersion across sample means. We estimate it by $S/\sqrt{n}$. Quadrupling the sample size halves this standard error while leaving $\sigma$ unchanged.
+
+For asymmetry and tails, let $m_j=n^{-1}\sum_i(X_i-\bar X)^j$. For $m_2>0$ the \textit{sample skewness} and \textit{sample kurtosis} are
+\[
+  \hat{\gamma}_3=m_3/m_2^{3/2},\qquad \hat{\gamma}_4=m_4/m_2^2.
+\]
+A normal law has $\gamma_3=0$ and $\gamma_4=3$. Subtracting $3$ gives \textit{excess kurtosis}. Some software applies small-sample corrections.
+
+\paragraph{Normal samples.}
+Under normality we can describe exactly what happens when $S$ replaces the unknown scale $\sigma$. Three distributions are needed.
+
+\begin{definition}[$\chi^2$, $t$, and $F$ distributions]\label{def:chi2tf}
+  Let $Z, Z_1,\dots,Z_k$ be i.i.d.\ $\cN(0,1)$.
+  \begin{enumerate}[label=(\roman*)]
+    \item $V = Z_1^2 + \dots + Z_k^2$ follows the \textit{chi-squared distribution} $\chi^2_k$ with $k$ degrees of freedom. Its moments satisfy $\E[V] = k$ and $\Var(V) = 2k$.
+    \item If $V\sim\chi^2_k$ is independent of $Z$, then $Z/\sqrt{V/k}$ follows \textit{Student's $t$-distribution} $t_k$. It is symmetric with heavier tails than $\cN(0,1)$, has variance $k/(k-2)$ for $k > 2$, and converges to $\cN(0,1)$ as $k\to\infty$.
+    \item If $V\sim\chi^2_k$ and $W\sim\chi^2_m$ are independent, then $(V/k)/(W/m)$ follows the \textit{$F$-distribution} $F_{k,m}$. In particular, if $T\sim t_k$, then $T^2\sim F_{1,k}$.
+  \end{enumerate}
+\end{definition}
+
+\begin{theorem}[Sampling from a normal population]\label{thm:normsample}
+  Let $X_1,\dots,X_n$ be i.i.d.\ $\cN(\mu,\sigma^2)$ with $\sigma>0$ and $n\ge2$. Then
+  \begin{enumerate}[label=(\roman*)]
+    \item $\bar{X}$ and $S^2$ are independent.
+    \item $\bar{X} \sim \cN(\mu,\sigma^2/n)$ and $(n-1)S^2/\sigma^2 \sim \chi^2_{n-1}$.
+    \item $\sqrt{n}(\bar{X}-\mu)/S \sim t_{n-1}$.
+  \end{enumerate}
+\end{theorem}
+\begin{proof}[Proof sketch]
+  Project the sample vector onto the line spanned by $(1,\dots,1)^\top$ and onto its orthogonal complement. The first projection contains $\bar X$, the second the deviations $X_i-\bar X$. The projections are jointly Gaussian and uncorrelated, hence independent. In an orthonormal basis of the complement the deviations have $n-1$ independent $\cN(0,\sigma^2)$ coordinates. Their squared norm is $(n-1)S^2$, which proves the chi-squared law. The same geometry explains regression degrees of freedom (\cref{rmk:resdof}). Finally,
+  \[
+    \frac{\sqrt{n}(\bar{X}-\mu)}{S}
+    = \frac{\sqrt{n}(\bar{X}-\mu)/\sigma}{\sqrt{\big((n-1)S^2/\sigma^2\big)/(n-1)}}
+    = \frac{Z}{\sqrt{V/(n-1)}},
+    \qquad Z\sim\cN(0,1),\; V\sim\chi^2_{n-1},
+  \]
+  with $Z \perp V$ by (i). See \cite[Theorem~5.3.1]{CB}.
+\end{proof}
+
+With known $\sigma$, the standardized mean is a standard normal $Z$. With estimated scale, a small realization of $S$ can make an ordinary deviation look large. The heavier tails of $t_{n-1}$ account for that possibility. Part (ii) also gives $\Var(S^2)=2\sigma^4/(n-1)$.
+
+\begin{example}[Jarque--Bera test of normality]\label{ex:jb}
+  Under normality, $\hat{\gamma}_3$ and $\hat{\gamma}_4 - 3$ are asymptotically independent normals with mean $0$ and variances $6/n$ and $24/n$ \cite[Ch.~1]{Tsay}. Hence the \textit{Jarque--Bera statistic}
+  \[
+    \mathrm{JB} = \frac{n\hat{\gamma}_3^2}{6} + \frac{n(\hat{\gamma}_4 - 3)^2}{24}
+  \]
+  converges in law to $\chi^2_2$. Large values indicate departures from normality. The calibration assumes independent observations. Volatility clustering in daily returns can invalidate it even if the marginal moments look normal (\cref{sec:vol}).
+\end{example}
+
+
+\subsection{Large-sample theory}\label{sec:asymptotics}
+What survives if the population is skewed or heavy-tailed? For the sample mean we can separate two questions. Does the estimate settle near $\mu$? On what scale do its errors fluctuate?
+
+A sequence $Y_n$ converges \textit{almost surely} to $Y$ if $\Prob(\lim_n Y_n = Y) = 1$. It converges \textit{in probability} if $\Prob(|Y_n - Y| > \epsilon)\to 0$ for every $\epsilon > 0$. It converges \textit{in distribution}, $Y_n \xrightarrow{d} Y$, if the cdfs converge at every continuity point of $Y$'s cdf. Each mode implies the next.
+
+For i.i.d.\ observations with $\E|X_1|<\infty$, the \textit{strong law of large numbers} gives $\bar X_n\to\mu$ almost surely. The \textit{weak law} gives convergence in probability. With finite variance the weak law follows directly from Chebyshev's inequality,
+\[
+  \Prob(|\bar X_n-\mu|>\epsilon)\le\frac{\sigma^2}{n\epsilon^2}\longrightarrow0.
+\]
+The central limit theorem (CLT) describes fluctuations on the smaller scale $1/\sqrt n$.
+
+\begin{theorem}[Central Limit Theorem]\label{thm:CLT}
+  For i.i.d.\ observations with mean $\mu$ and variance $0<\sigma^2<\infty$ \cite[Theorem~5.5.15]{CB},
+  \[
+    \frac{\sqrt n(\bar X_n-\mu)}{\sigma}\xrightarrow{d}\cN(0,1).
+  \]
+\end{theorem}
+
+Two theorems carry this limit through estimated scales and smooth transformations.
+
+\begin{theorem}[Slutsky's theorem and the delta method]\label{thm:delta}
+  \leavevmode
+  \begin{enumerate}[label=(\roman*)]
+    \item \textup{(Slutsky)} If $Y_n\xrightarrow{d} Y$ and $A_n\to a$ in probability for a constant $a$, then $A_n Y_n \xrightarrow{d} aY$ and $A_n + Y_n \xrightarrow{d} a + Y$.
+    \item \textup{(Delta method)} If $\sqrt{n}(Y_n - \te)\xrightarrow{d}\cN(0,\sigma^2)$ and $g$ is differentiable at $\te$ with $g'(\te)\neq 0$, then
+    \[
+      \sqrt{n}\big(g(Y_n) - g(\te)\big) \xrightarrow{d} \cN\!\big(0,\, g'(\te)^2\sigma^2\big).
+    \]
+    If $\sqrt n(Y_n-\te)\xrightarrow{d}\cN(\mathbf0,\Sigma)$ for vectors and $g$ is scalar, replace $g'(\te)^2\sigma^2$ by $\nabla g(\te)^\top\Sigma\nabla g(\te)$.
+  \end{enumerate}
+  See \cite[Theorems~5.5.17, 5.5.24, and~5.5.28]{CB}.
+\end{theorem}
+
+The delta method keeps the linear term in $g(Y_n)-g(\te)$. When $g'(\te)=0$, that term vanishes and a different scaling may be needed. Slutsky's theorem handles estimated scales. Since the law of large numbers gives $S\to\sigma>0$ in probability, multiplying the standardized mean by $\sigma/S$ preserves its normal limit. Under normal sampling the finite-sample law is still $t_{n-1}$.
+
+\begin{example}[Standard error of a Sharpe ratio]\label{ex:srse}
+  Let $r_1,\dots,r_n$ be i.i.d.\ normal excess returns with mean $\mu$ and variance $\sigma^2>0$. The \textit{Sharpe ratio} $\SR=\mu/\sigma$ measures mean excess return per unit of risk. Its estimator $\widehat{\SR}=\bar r/S$ uses two noisy inputs. By \cref{thm:normsample}, the limiting covariance of $\sqrt n(\bar r-\mu,S^2-\sigma^2)^\top$ is $\Sigma=\diag(\sigma^2,2\sigma^4)$. Applying the delta method to $g(\mu,\sigma^2)=\mu/\sqrt{\sigma^2}$ gives
+  \[
+    \nabla g = \left(\frac{1}{\sigma},\; -\frac{\mu}{2\sigma^3}\right)^\top,
+    \qquad
+    \nabla g^\top\Sigma\,\nabla g=1+\frac{\SR^2}{2}.
+  \]
+  The $1$ comes from estimating the mean and the $\SR^2/2$ from estimating volatility. Thus $\widehat{\SE}(\widehat{\SR})\approx\sqrt{(1+\widehat{\SR}^2/2)/n}$ \cite{Lo2002}. For the opening example, $0.20$ over $60$ months gives an estimated standard error of $0.13$. The estimate lies only about one and a half standard errors above zero (\cref{sec:sharpe}).
+\end{example}
+
+
+\subsection{Point estimation}\label{sec:estimation}
+Should we always choose an unbiased estimator? Consider the size of the errors over repeated samples. Squaring them makes occasional large misses expensive.
+
+\paragraph{Mean squared error and consistency.}
+Adding and subtracting $\E_\te[T]$ splits \textit{mean squared error} (MSE) into variance and squared bias,
+\[
+  \mathrm{MSE}_\te(T) = \E_\te[(T-\te)^2] = \Var_\te(T) + \big(\E_\te[T] - \te\big)^2.
+\]
+A sequence $T_n$ is \textit{consistent} if $T_n\to\te$ in probability for all $\te$. By Chebyshev's inequality, $\mathrm{MSE}_\te(T_n)\to 0$ is sufficient.
+
+\begin{example}[Bias--variance trade-off for $\sigma^2$]\label{ex:biasvar}
+  For i.i.d.\ $\cN(\mu,\sigma^2)$ data, $\bar X$ and $S^2$ are unbiased with MSEs $\sigma^2/n$ and $2\sigma^4/(n-1)$. Dividing the sum of squared deviations by $n$ gives $\hat{\sigma}^2=(n-1)S^2/n$. Its bias is $-\sigma^2/n$, yet
+  \[
+    \mathrm{MSE}(\hat{\sigma}^2) = \frac{2n-1}{n^2}\sigma^4 < \frac{2}{n-1}\sigma^4 = \mathrm{MSE}(S^2).
+  \]
+  Dividing by $n$ reduces variability enough to offset the bias. For example, at $n=5$ the MSE falls from $0.50\sigma^4$ to $0.36\sigma^4$. The comparison depends on the loss. For a nonnegative variance estimate the largest possible underestimate is $\sigma^2$, while an overestimate can be arbitrarily large.
+\end{example}
+
+\paragraph{Maximum likelihood.}
+For fixed data $x$, the \textit{likelihood} $L_x(\te)=\prod_i f_\te(x_i)$ measures how well different parameter values explain that sample. A \textit{maximum likelihood estimator} (MLE) maximizes $L_X(\te)$ or, equivalently, $\ell(\te)=\ln L_X(\te)$. By invariance, if $\hat{\te}$ is an MLE of $\te$, then $\tau(\hat{\te})$ is an MLE of $\tau(\te)$ \cite[Theorem~7.2.10]{CB}.
+
+A likelihood need not integrate to one over $\te$. In Bayesian inference a prior density $\pi(\te)$ and the likelihood together give the posterior density
+\[
+  \pi(\te\mid x)=\frac{\pi(\te)L_x(\te)}{\int\pi(u)L_x(u)\dif u}.
+\]
+The data increase the density at parameter values whose likelihood exceeds its prior average.
+
+\begin{example}[MLE for the normal model]\label{ex:mlenorm}
+  For i.i.d.\ $\cN(\mu,\sigma^2)$ data with both parameters unknown,
+  \[
+    \ell(\mu,\sigma^2) = -\frac{n}{2}\ln(2\pi) - \frac{n}{2}\ln\sigma^2 - \frac{1}{2\sigma^2}\sum_{i=1}^n (x_i - \mu)^2.
+  \]
+  First-order conditions yield the global maximizers $\hat{\mu} = \bar{x}$ and $\hat{\sigma}^2 = \frac{1}{n}\sum_{i=1}^n(x_i-\bar{x})^2$, recovering the biased estimator of \cref{ex:biasvar}.
+\end{example}
+
+\paragraph{Sufficiency.}
+A statistic $T$ is \textit{sufficient} for $\te$ if the conditional law of the sample given $T$ is free of $\te$. Knowing $T$ then suffices to simulate the remaining variation in the data without knowing the parameter. The \textit{Fisher--Neyman factorization theorem} gives a practical check. For a dominated family, $T$ is sufficient exactly when the joint density or mass function factors as
+\[
+  f_\te(x) = g_\te\big(T(x)\big)\,h(x)
+\]
+for nonnegative functions $g_\te$ and $h$. The factor $h(x)$ carries no information about $\te$. It also cancels in Bayes' rule, so posteriors depend on the data only through $T(x)$.
+
+\begin{example}[Sufficient statistic for the normal model]\label{ex:suffnorm}
+  Using $\sum_i(x_i-\mu)^2 = \sum_i(x_i-\bar{x})^2 + n(\bar{x}-\mu)^2$, the normal joint density factors as
+  \[
+    f_{\mu,\sigma^2}(x) = (2\pi\sigma^2)^{-n/2}\exp\!\left(-\frac{n(\bar{x}-\mu)^2 + (n-1)s^2}{2\sigma^2}\right),
+  \]
+  which depends on $x$ only through $(\bar{x}, s^2)$. Thus $(\bar{X}, S^2)$ is sufficient for $(\mu,\sigma^2)$.
+\end{example}
+
+\paragraph{Efficiency and the Cram\'er--Rao bound.}
+How small can the variance of an unbiased estimator be? In a regular scalar model, the \textit{score} $\partial_\te\ln f_\te(X_1)$ measures how quickly the log density changes with $\te$. It has mean zero and its variance is the \textit{Fisher information} in one observation,
+\[
+  I(\te) = \E_\te\!\left[\left(\pdv{}{\te}\ln f_\te(X_1)\right)^2\right].
+\]
+
+\begin{theorem}[Cram\'er--Rao lower bound]\label{thm:crlb}
+  Assume common support, $0<I(\te)<\infty$ and a finite-variance statistic $T$. Suppose we can differentiate the integrals for both $\E_\te[1]$ and $\E_\te[T]$ under the integral sign. Then
+  \begin{equation}\label{eq:crlb}
+    \Var_\te(T(X)) \geq \frac{\left(\frac{\dif}{\dif\te}\E_\te[T(X)]\right)^2}{n\,I(\te)}.
+  \end{equation}
+  For unbiased estimation of $\te$, the bound is $1/(nI(\te))$. Equality in \eqref{eq:crlb} holds exactly when $T-\E_\te[T]$ is almost surely a scalar multiple of the sample score.
+\end{theorem}
+\begin{proof}
+  Write $U=\partial_\te\ln L_X(\te)$. Differentiating $\int L_x(\te)\dif x=1$ gives $\E_\te[U]=0$. Independence gives $\Var_\te(U)=nI(\te)$. The same differentiation with $T(x)$ in the integrand gives $\partial_\te\E_\te[T]=\E_\te[TU]=\Cov_\te(T,U)$. Now use Cauchy--Schwarz and its equality condition \cite[Theorem~7.3.9, Corollary~7.3.15]{CB}.
+\end{proof}
+
+If a second differentiation is valid, $I(\te)=-\E_\te[\partial_\te^2\ln f_\te(X_1)]$ \cite[Lemma~7.3.11]{CB}. High information corresponds to a sharply curved log-likelihood on average. An unbiased estimator attaining \eqref{eq:crlb} is \textit{efficient}.
+
+\begin{example}[Cram\'er--Rao bound for $\sigma^2$]\label{ex:crlbsig2}
+  For i.i.d.\ $\cN(\mu,\sigma^2)$, $I(\sigma^2) = 1/(2\sigma^4)$ per observation, and the Fisher information matrix of $(\mu,\sigma^2)$ is diagonal, so unknown $\mu$ does not change the bound $2\sigma^4/n$. The sample score is
+  \[
+    \pdv{}{\sigma^2}\ell(\mu,\sigma^2) = \frac{n}{2\sigma^4}\!\left(\frac{1}{n}\sum_{i=1}^n (x_i-\mu)^2 - \sigma^2\right).
+  \]
+  If $\mu$ is known, $\frac{1}{n}\sum_i(X_i-\mu)^2$ is unbiased and attains the bound. If $\mu$ is unknown, this expression is not a statistic, and no unbiased estimator attains $2\sigma^4/n$ \cite[Example~7.3.16]{CB}. The estimator $S^2$, with variance $2\sigma^4/(n-1)$, is still the best unbiased one by the next remark.
+\end{example}
+
+\begin{remark}[Rao--Blackwell and Lehmann--Scheff\'e]\label{rmk:rbls}
+  If $W$ is unbiased with finite variance and $T$ is sufficient, $\phi(T)=\E[W\mid T]$ is computable without $\te$ and remains unbiased. The law of total variance gives
+  \[
+    \Var(W)=\Var(\phi(T))+\E[\Var(W\mid T)].
+  \]
+  Conditioning removes the last term \cite[Theorem~7.3.17]{CB}. If $T$ is also \textit{complete}, meaning $\E_\te[g(T)]=0$ for every $\te$ implies $g(T)=0$ almost surely, then $\phi(T)$ is the unique uniformly minimum-variance unbiased estimator (UMVUE) \cite[Theorem~7.3.23]{CB}. In the normal model $(\bar X,S^2)$ is complete and sufficient. Thus $S^2$ is optimal among unbiased estimators even though it misses the information bound.
+\end{remark}
+
+\paragraph{Asymptotics of the MLE.}
+The information bound becomes attainable in many large samples. A local quadratic approximation explains why.
+
+\begin{theorem}[Asymptotic efficiency of the MLE]\label{thm:mle}
+  Let $\hat{\te}_n$ be an MLE in a correctly specified regular i.i.d.\ scalar model. Assume the usual conditions for consistency and a score expansion, including identifiability, an interior true parameter, smooth log densities on common support, and finite positive information. For continuously differentiable $\tau$ with $\tau'(\te)\ne0$,
+  \[
+    \sqrt{n}\big(\tau(\hat{\te}_n) - \tau(\te)\big) \xrightarrow{d} \cN\!\left(0,\, \frac{\tau'(\te)^2}{I(\te)}\right).
+  \]
+  In particular, $\hat{\te}_n$ is consistent and attains the Cram\'er--Rao bound asymptotically \cite[Theorem~10.1.12]{CB}.
+\end{theorem}
+
+Expand the score equation $0=\ell'(\hat{\te}_n)$ around the true value $\te$ and rearrange to obtain
+\[
+  \sqrt{n}(\hat{\te}_n - \te) \approx \frac{n^{-1/2}\ell'(\te)}{-n^{-1}\ell''(\te)}.
+\]
+The numerator converges to $\cN(0, I(\te))$ by the CLT, the denominator converges to $I(\te)$ by the LLN, and Slutsky's theorem yields $\cN(0, 1/I(\te))$.
+
+The \textit{observed information} $\hat I_n=-\ell''(\hat{\te}_n)$ estimates the information in the whole sample, $nI(\te)$. For a vector, invert the negative Hessian to estimate the covariance matrix and take square roots of its diagonal entries for standard errors.
+
+If the model is misspecified, a regular quasi-MLE targets the closest model distribution in Kullback--Leibler divergence. With independent data, let $H$ be the expected negative Hessian per observation and $J$ the score covariance per observation at that target. The asymptotic covariance of the estimator is approximated by the \textit{sandwich} $H^{-1}JH^{-1}/n$. Correct specification gives $H=J$, recovering inverse information.
+
+
+\subsection{Hypothesis testing}\label{sec:testing}
+Suppose a strategy's mean return exceeds a benchmark in our sample. How large must the gap be before we reject the hypothesis that it arose from sampling noise? A test specifies a null hypothesis $H_0:\te\in\Theta_0$, an alternative $H_1:\te\in\Theta\setminus\Theta_0$ and a decision rule. We choose the rule before examining the outcome.
+
+\paragraph{Error rates and the power function.}
+A test is specified by its \textit{rejection region} $R$. Its \textit{power function},
+\[
+  \beta(\te) = \Prob_\te(X\in R) = \Prob(\text{reject } H_0 \mid \te),
+\]
+has two interpretations depending on the value of $\te$.
+\begin{enumerate}[label=(\roman*)]
+  \item For $\te\in\Theta_0$, $\beta(\te)$ is the \textit{type I error} probability (false rejection).
+  \item For $\te\in\Theta_0^{\complement}$, $\beta(\te)$ is the \textit{power} (correct detection), while $1-\beta(\te)$ is the \textit{type II error} probability (missed signal).
+\end{enumerate}
+The ideal power function would jump from $0$ to $1$ at the boundary of the null. In finite samples, nearby parameter values usually produce overlapping distributions (\cref{fig:power}). We first limit false rejections, then seek high power against alternatives of interest.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=.92\textwidth]{pic/power.pdf}
+  \caption{A left-tailed test rejects below $c=-1.645$. The same region contains $5\%$ of the $\cN(0,1)$ null distribution and about $80\%$ of the $\cN(-2.5,1)$ alternative. Moving $c$ left reduces both probabilities.}
+  \label{fig:power}
+\end{figure}
+
+A test has \textit{size} $\alpha$ if $\sup_{\te\in\Theta_0}\beta(\te) = \alpha$ and \textit{level} $\alpha$ if $\sup_{\te\in\Theta_0}\beta(\te) \leq \alpha$. The distinction matters for discrete data where exact size $\alpha$ may be unattainable.
+
+\paragraph{Likelihood ratio tests.}
+The \textit{likelihood ratio test} (LRT) rejects for small values of
+\[
+  \lambda(x) = \frac{\sup_{\te\in\Theta_0} L_x(\te)}{\sup_{\te\in\Theta} L_x(\te)} \in [0,1],
+\]
+where the numerator uses the best fit allowed by the null. A ratio near one means the restriction costs little likelihood. Normal mean tests illustrate this comparison \cite[Example~8.2.2]{CB}. For regular models, \cref{sec:lst} gives the asymptotic null law of $-2\ln\lambda(X)$.
+
+\Needspace{9\baselineskip}
+\paragraph{Computing power in three steps.}
+The same recipe covers every test below.
+\begin{enumerate}
+  \item Choose a statistic $T$ and a rejection region $R=\{x:T(x)\in A\}$ of level $\alpha$.
+  \item Find the law of $T(X)$ for each parameter value of interest.
+  \item Compute $\beta(\te)=\Prob_\te(T(X)\in A)$ under that law.
+\end{enumerate}
+For a normal mean with known $\sigma$, the second step separates random noise from a fixed shift,
+\[
+  \frac{\sqrt{n}(\bar{X}-\mu_0)}{\sigma}
+  = \underbrace{\frac{\sqrt{n}(\bar{X}-\mu)}{\sigma}}_{Z\,\sim\,\cN(0,1)}
+  + \underbrace{\frac{\sqrt{n}(\mu-\mu_0)}{\sigma}}_{\delta}.
+\]
+The \textit{noncentrality} $\delta$ measures the effect in standard errors. At fixed size, halving the effect $\mu-\mu_0$ requires four times as many observations to preserve power. \Cref{tab:power} collects the rules derived below.
+
+\begin{example}[Power of a discrete coin test]\label{ex:coin}
+  Toss a coin five times to test $H_0:\te=0.5$ against $H_1:\te\ne0.5$, where $\te$ is the probability of heads. Reject on zero or five heads. Then $\beta(\te)=\te^5+(1-\te)^5$, so the size is $2/32=0.0625$ and the power at $\te=0.9$ is $0.5905$. This is a level-$0.10$ test. Even the two most extreme outcomes together exceed a $5\%$ budget. Indeed every nonrandomized test has size a multiple of $1/32$ under this null.
+\end{example}
+
+\begin{example}[One-sided $z$-test and sample-size formula]\label{ex:z1}
+  For i.i.d.\ $\cN(\mu,\sigma^2)$ with $\sigma$ known, test $H_0:\mu\leq\mu_0$ against $H_1:\mu>\mu_0$ by rejecting when $Z_0 = \sqrt{n}(\bar{X}-\mu_0)/\sigma > c$. Since $Z_0 = Z + \delta$,
+  \[
+    \beta(\mu) = \Prob(Z > c - \delta) = \Phi(\delta - c).
+  \]
+  The largest false rejection probability occurs at $\mu=\mu_0$, so $c=z_\alpha$ gives size $\alpha$. Power reaches $50\%$ at $\delta=z_\alpha$. To achieve power $\pi>\alpha$ at $\mu_1>\mu_0$ we need
+  \[
+    n \geq \left(\frac{(z_\alpha + z_{1-\pi})\,\sigma}{\mu_1 - \mu_0}\right)^2.
+  \]
+  The two quantiles add because $\delta$ at $\mu_1$ must span the gap from null to threshold ($z_\alpha$) plus the gap from threshold to alternative ($z_{1-\pi}$). For $\alpha = 0.1$, $\pi = 0.8$, and $\mu_1 - \mu_0 = \sigma$, $\sqrt{n}\geq 1.28 + 0.84 = 2.12$, so $n = 5$ suffices \cite[Example~8.3.3]{CB}.
+\end{example}
+
+\begin{example}[Two-sided $z$-test]\label{ex:z2}
+  Testing $H_0:\mu=\mu_0$ against $H_1:\mu\neq\mu_0$ rejects when $|Z_0| > z_{\alpha/2}$, giving
+  \[
+    \beta(\mu) = \Phi(\delta - z_{\alpha/2}) + \Phi(-\delta - z_{\alpha/2}).
+  \]
+  For $\alpha=0.05$ and $\delta\ge1$, the opposite tail contributes less than $0.002$. At $\delta=2.5$ the upper-tailed test has power $0.80$ and the two-sided test has power $0.71$. To recover $80\%$ power in the two-sided test requires about $(2.802/2.487)^2\approx1.27$ times the sample size. The second tail lets us detect a shift in the other direction (\cref{fig:powercurves}).
+\end{example}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=.92\textwidth]{pic/power-curves.pdf}
+  \caption{All four tests have size $5\%$ at $\delta=0$. Follow the curves to the left to see which tests detect negative shifts. On the right, compare each solid curve with its dashed counterpart to see the cost of estimating $\sigma$ from just ten observations.}
+  \label{fig:powercurves}
+\end{figure}
+
+\begin{example}[$t$-tests and the noncentral $t$-distribution]\label{ex:nct}
+  With $\sigma$ unknown, use $T = \sqrt{n}(\bar{X}-\mu_0)/S$ ($k = n-1$), rejecting when $T > t_{k,\alpha}$ (one-sided) or $|T| > t_{k,\alpha/2}$ (two-sided). Dividing numerator and denominator by $\sigma$ gives
+  \[
+    T = \frac{Z + \delta}{W}, \qquad Z\sim\cN(0,1),\quad W = \sqrt{V/k},\quad V\sim\chi^2_k,\quad Z\perp V,
+  \]
+  the \textit{noncentral $t$-distribution} $t_k(\delta)$ with $\delta=\sqrt{n}(\mu-\mu_0)/\sigma$. Conditional on $W=w$, the upper-tail event is $Z>cw-\delta$. Averaging over the random scale yields the exact powers
+  \[
+    \begin{aligned}
+      \beta_{\rm one} &= \E[\Phi(\delta-c_1W)], & c_1&=t_{k,\alpha},\\
+      \beta_{\rm two} &= \E[\Phi(\delta-c_2W)+\Phi(-\delta-c_2W)], & c_2&=t_{k,\alpha/2}.
+    \end{aligned}
+  \]
+  The distribution functions in \texttt{scipy.stats.nct} evaluate these probabilities.
+
+  For a quick approximation let $c=c_1$. The delta method gives $\E[W]\approx1$ and $\Var(W)\approx1/(2k)$. Approximating $Z+\delta-cW$ by a normal variable gives
+  \[
+    \beta_{\text{one}} \approx \Phi\!\left(\frac{\delta - c}{\sqrt{1 + c^2/(2k)}}\right).
+  \]
+  Estimating $\sigma$ raises the critical value and introduces extra threshold variance. At $\alpha=0.05$, $n=10$ and $\delta=2.5$, the approximation gives $0.730$ versus $0.746$ exactly. At $n=60$ and $\delta=1.55$ the corresponding values are $0.452$ and $0.455$. For the bias calculation in \cref{sec:sharpe}, independence gives
+  \[
+    \E[T] = \delta\,\E[1/W] = \delta\sqrt{\frac{k}{2}}\,\frac{\Gamma((k-1)/2)}{\Gamma(k/2)} \approx \delta\!\left(1 + \frac{3}{4k}\right) \qquad (k > 1),
+  \]
+  and $t_k(\delta)\xrightarrow{d}\cN(\delta,1)$ for fixed $\delta$ as $k\to\infty$.
+\end{example}
+
+\begin{example}[Two samples and a variance]\label{ex:twosample}
+  For two independent normal samples of sizes $n_1,n_2$ with common known variance $\sigma^2$, the difference of means gives the same $z$-test with
+  \[
+    \frac{\bar{X}_1 - \bar{X}_2}{\sigma\sqrt{1/n_1 + 1/n_2}} = Z + \delta,
+    \qquad
+    \delta = \frac{\mu_1 - \mu_2}{\sigma\sqrt{1/n_1 + 1/n_2}}.
+  \]
+  At fixed $N=n_1+n_2$ a balanced split is best and gives $|\delta|=\sqrt{N/4}\,|\mu_1-\mu_2|/\sigma$. Comparing two groups takes four times as many observations in total as testing one group against a known benchmark. With unknown common variance, the pooled statistic has law $t_{N-2}(\delta)$.
+
+  A test of $H_0:\sigma^2\le\sigma_0^2$ is different. The parameter rescales the law of $(n-1)S^2/\sigma_0^2$ instead of shifting it. For $n = 20$ and $\alpha = 0.05$, the power is only $0.39$ at $\sigma^2 = 1.5\sigma_0^2$ and $0.72$ at $\sigma^2 = 2\sigma_0^2$.
+\end{example}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Test & Reject $H_0$ when & Power function \\
+    \midrule
+    $z$, $H_1:\mu>\mu_0$ & $Z_0 > z_\alpha$ & $\Phi(\delta - z_\alpha)$ \\
+    $z$, $H_1:\mu<\mu_0$ & $Z_0 < -z_\alpha$ & $\Phi(-\delta - z_\alpha)$ \\
+    $z$, $H_1:\mu\neq\mu_0$ & $|Z_0| > z_{\alpha/2}$ & $\Phi(\delta - z_{\alpha/2}) + \Phi(-\delta - z_{\alpha/2})$ \\
+    $t$, $H_1:\mu>\mu_0$ & $T > t_{n-1,\alpha}$ & $\Prob\big(t_{n-1}(\delta) > t_{n-1,\alpha}\big)$ \\
+    $t$, $H_1:\mu\neq\mu_0$ & $|T| > t_{n-1,\alpha/2}$ & $\Prob\big(|t_{n-1}(\delta)| > t_{n-1,\alpha/2}\big)$ \\
+    $\chi^2$, $H_1:\sigma^2>\sigma_0^2$ & $(n-1)S^2/\sigma_0^2 > \chi^2_{n-1,\alpha}$ & $\Prob\big(\chi^2_{n-1} > (\sigma_0^2/\sigma^2)\chi^2_{n-1,\alpha}\big)$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{Rejection rules and power for normal samples. Here $Z_0=\sqrt{n}(\bar{X}-\mu_0)/\sigma$, $T=\sqrt{n}(\bar{X}-\mu_0)/S$ and $\delta=\sqrt{n}(\mu-\mu_0)/\sigma$. In the first five rows $\delta=0$ gives size $\alpha$.}
+  \label{tab:power}
+\end{table}
+
+
+\subsection{\texorpdfstring{$p$}{p}-values}\label{sec:pvalues}
+A test reports only a decision. The $p$-value reports how extreme the observation is under the null, in a direction or tail rule chosen in advance. It is the smallest significance level at which the corresponding nested family of tests rejects. For an observed $z$-statistic $z_{\rm obs}$,
+\[
+  p = \begin{cases}
+    1 - \Phi(z_{\mathrm{obs}}), & H_1: \mu > \mu_0, \\
+    \Phi(z_{\mathrm{obs}}), & H_1: \mu < \mu_0, \\
+    2\big(1 - \Phi(|z_{\mathrm{obs}}|)\big), & H_1: \mu \neq \mu_0.
+  \end{cases}
+\]
+For $z_{\rm obs}=1.8$, the upper-tail probability is $0.036$ and the two-sided probability is $0.072$. Choosing the smaller tail after observing the sign would halve the reported $p$-value without accounting for that choice.
+
+A $p$-value is \textit{valid} if $\Prob_\te(p(X)\le\alpha)\le\alpha$ for every $\te\in\Theta_0$ and $\alpha\in[0,1]$. For a statistic with larger values more extreme, one valid choice is $p(x)=\sup_{\te\in\Theta_0}\Prob_\te(T(X)\ge T(x))$ \cite[Theorem~8.3.27]{CB}.
+
+\begin{example}[$p$-values of $t$-tests]\label{ex:tpval}
+  For i.i.d.\ $\cN(\mu,\sigma^2)$, the two-sided $t$-test of $H_0:\mu=\mu_0$ has $p(x) = 2\Prob(t_{n-1} \geq \sqrt{n}|\bar{x}-\mu_0|/s)$. For the composite null $H_0:\mu\leq\mu_0$ against $H_1:\mu>\mu_0$, the supremum is attained at the boundary $\mu=\mu_0$. Indeed, lowering $\mu$ below $\mu_0$ only lowers $\sqrt n(\bar X-\mu_0)/S$. Hence $p(x) = \Prob(t_{n-1} \geq \sqrt{n}(\bar{x}-\mu_0)/s)$ \cite[Example~8.3.29]{CB}.
+\end{example}
+
+\begin{remark}[The $p$-value as a random variable]
+  Before sampling, $p(X)$ is random and the power function $\beta(\te)=\Prob_\te(p(X)\le\alpha)$ is its cdf at $\alpha$. Under a simple null with a continuous statistic, $p(X)$ is uniform on $[0,1]$. High power means many small $p$-values under the alternative.
+\end{remark}
+
+\begin{remark}[Seven common misunderstandings of $p$-values]\label{rmk:pmis}
+  A small $p$-value is often read as more than it is. Each item names a quantity that it does not measure.
+  \begin{enumerate}
+    \item \textit{Probability of the null.} To reverse the conditioning we need a prior. Suppose $\pi_0=0.9$ of candidate signals are null and a test has size $\alpha=0.05$ and power $\beta=0.5$ in this two-group model. Among rejected signals the null fraction is
+    \[
+      \Prob(H_0\mid\text{reject}) = \frac{\pi_0\alpha}{\pi_0\alpha + (1-\pi_0)\beta} = \frac{0.045}{0.095} \approx 47\%
+    \]
+    and it is still $36\%$ at power $0.8$. This calculation conditions on rejection and pools all $p$-values up to $0.05$.
+    \item \textit{Type I error.} The level $\alpha$ bounds a procedure's false rejection probability. An observed $p$ is one realization of a statistic.
+    \item \textit{Replication.} Suppose a two-sided $z$-test gives $p=0.05$. Even if the true shift equals the estimate, $|\delta|=1.96$, an independent replication has power only $\Phi(0)+\Phi(-3.92)\approx50\%$.
+    \item \textit{Effect size.} At fixed $\mu-\mu_0$, the shift $\delta$ grows as $\sqrt n$. A negligible effect can have a tiny $p$-value. Report the estimate and its confidence interval.
+    \item \textit{Failure to reject.} Even a true monthly $\SR=0.20$ yields $p>0.05$ more than half the time in our five-year one-sided test (\cref{ex:srdetect}).
+    \item \textit{Strength of evidence.} Compare the simple hypotheses $\delta=0$ and $\delta=2.487$ in a one-sided $z$-test with $80\%$ power. At $z=1.645$, the ratio of alternative to null densities is $\exp(\delta z-\delta^2/2)\approx2.7$. A borderline rejection need not give a large likelihood ratio.
+    \item \textit{Repeated testing.} For $m$ independent uniform null $p$-values the chance of at least one below $0.05$ is $1-0.95^m$. Bonferroni and Holm control the probability of any false rejection. The procedure of \cite{BenjaminiHochberg1995} controls the expected proportion of false discoveries under independence or suitable positive dependence. Repeatedly checking a fixed-sample test and stopping at significance also changes its error rate.
+  \end{enumerate}
+\end{remark}
+
+
+\subsection{Large-sample tests}\label{sec:lst}
+How much does a restriction worsen the fit? A regular likelihood gives three ways to measure the loss. Let $H_0:g(\te)=\mathbf0$ impose $r$ smooth restrictions with full-row-rank Jacobian $G(\te)$ at the true parameter. Denote the unrestricted and restricted MLEs by $\hat{\te}$ and $\tilde{\te}$, and write $I_n=nI$ for the information in the sample.
+
+\begin{theorem}[The likelihood ratio, Wald, and score tests]\label{thm:trinity}
+  Under $H_0$ and standard MLE regularity conditions, the following three statistics are asymptotically equivalent and converge in distribution to $\chi^2_r$ \cite[\S 10.3]{CB}:
+  \begin{enumerate}[label=(\roman*)]
+    \item \textup{(Likelihood ratio / Wilks)} $-2\ln\lambda(X) = 2\big(\ell(\hat{\te}) - \ell(\tilde{\te})\big)$, requiring both fits.
+    \item \textup{(Wald)} $g(\hat{\te})^\top[\hat G\hat V\hat G^\top]^{-1}g(\hat{\te})$, with $\hat G=G(\hat{\te})$ and $\hat V$ the inverse observed information at the unrestricted fit. For $H_0:\te=\te_0$ in one dimension, this is the squared $z$-statistic.
+    \item \textup{(Score / Lagrange multiplier)} $\ell'(\tilde{\te})^\top I_n(\tilde{\te})^{-1}\ell'(\tilde{\te})$, requiring only the restricted fit.
+  \end{enumerate}
+\end{theorem}
+
+For a scalar null $\te=\te_0$, LR measures the vertical drop in $\ell$, Wald the horizontal distance to the maximizer, and score the slope at the null. A quadratic approximation puts them on the same scale,
+\[
+  2\big(\ell(\hat{\te}) - \ell(\te_0)\big) \approx -\ell''(\hat{\te})(\hat{\te}-\te_0)^2 \approx nI(\te_0)(\hat{\te}-\te_0)^2 \xrightarrow{d} \chi^2_1.
+\]
+In finite samples these tests can disagree. A smooth one-to-one reparametrization with nonsingular Jacobian leaves the likelihood ratio and the expected-information score statistic unchanged. A Wald statistic can change when we rewrite the restriction nonlinearly.
+
+\begin{remark}[Where the three tests appear in empirical finance]
+  Joint restrictions on regression coefficients, such as Granger causality, are usually tested by Wald (\cref{sec:mts}). Nested Gaussian VAR models can be compared by their likelihood ratio. Engle's ARCH test (\cref{sec:vol}) and the Jarque--Bera test (\cref{ex:jb}) are score tests, which need only the restricted fit. Take care at a boundary. Testing whether a nonnegative GARCH coefficient is zero puts the null on the edge of the parameter space, where the $\chi^2$ limit can fail.
+\end{remark}
+
+
+\subsection{Confidence intervals}\label{sec:ci}
+Instead of asking whether a single value is plausible, collect the values compatible with the sample. An interval procedure $C(X)$ has \textit{coverage} $\Prob_\te(\te\in C(X))$. Its \textit{confidence coefficient} is the infimum of coverage over $\te$. An exact $95\%$ procedure covers the fixed parameter in $95\%$ of repeated samples. Once observed, an interval either covers the parameter or misses it.
+
+The main construction uses a \textit{pivot}, a function $Q(X,\te)$ whose distribution is free of $\te$. For normal samples, $\sqrt{n}(\bar{X}-\mu)/S \sim t_{n-1}$ rearranges directly into the exact \textit{$t$-interval}
+\[
+  \bar{X} \pm t_{n-1,\alpha/2}\,\frac{S}{\sqrt{n}}.
+\]
+For i.i.d.\ data with finite positive variance, the CLT and Slutsky give the approximate interval $\bar X\pm z_{\alpha/2}S/\sqrt n$. Similarly, \cref{thm:mle} gives a Wald interval $\hat{\te}\pm z_{\alpha/2}\widehat{\SE}(\hat{\te})$. When the sampling law is hard to derive, the ordinary \textit{bootstrap} resamples observations with replacement and recomputes the statistic \cite[\S 10.1.4]{CB}. This mimics independent sampling. Serial dependence can require resampling blocks, and extreme tails can make the approximation unreliable.
+
+\paragraph{Inverting a test.}
+Let $A_{\te_0}$ be the acceptance region of a level-$\alpha$ test of $H_0:\te=\te_0$. Then $C(x)=\{\te_0:x\in A_{\te_0}\}$ has coverage at least $1-\alpha$, since excluding the true value is exactly a false rejection \cite[Theorem~9.2.2]{CB}. For instance, $\mu_0$ lies inside the $95\%$ $t$-interval exactly when the corresponding two-sided $5\%$ $t$-test fails to reject it.
+
+
+\subsection{Case study: inference on the Sharpe ratio}\label{sec:sharpe}
+Return to the five-year backtest. Suppose $r_1,\dots,r_n$ are i.i.d.\ normal excess returns with mean $\mu$ and variance $\sigma^2>0$. Write $\SR=\mu/\sigma$ and $\widehat{\SR}=\bar r/S$. The continuous-time analogue is the instantaneous market price of risk (\cref{sec:rnm}). For sums of $m$ such returns per year over $Y$ years, $n=mY$ and $\SR_{\rm ann}=\sqrt m\,\SR$. The $t$-statistic for a zero mean is the estimate itself up to scale, $T=\sqrt n\,\bar r/S=\sqrt n\,\widehat{\SR}$. Its law is therefore that of \cref{ex:nct} with $\mu_0=0$.
+
+\begin{theorem}[Exact sampling law of the Sharpe ratio]\label{thm:srnct}
+  For i.i.d.\ normal excess returns,
+  \[
+    \sqrt{n}\,\widehat{\SR} \sim t_{n-1}(\delta),\qquad
+    \delta=\sqrt{n}\,\SR=\sqrt{Y}\,\SR_{\rm ann}.
+  \]
+\end{theorem}
+
+This identity answers three questions.
+\begin{itemize}
+  \item \textit{What is the rejection threshold?} Under $\SR=0$, $T\sim t_{n-1}$. A one-sided $5\%$ test rejects if $\widehat{\SR}>t_{n-1,0.05}/\sqrt n$.
+  \item \textit{How noisy is the estimate?} For $k=n-1>2$, \cref{ex:nct} gives $\E[\widehat{\SR}]\approx\SR(1+3/(4k))$. Using $\E[T^2]=k(1+\delta^2)/(k-2)$ gives leading variance $(1+\SR^2/2)/n$, as in \cref{ex:srse}. For $n=60$ and $\SR=0.20$, the exact variance is $0.0176$ and the approximation is $0.0170$.
+  \item \textit{Will more frequent sampling help?} At fixed $\SR_{\rm ann}$ and $Y$, more observations change the degrees of freedom but leave $\delta$ unchanged. Estimating mean return more precisely takes a longer record (\cref{rmk:sigvsmu}).
+\end{itemize}
+
+\begin{example}[Detecting a Sharpe ratio]\label{ex:srdetect}
+  Test $H_0:\mu\le0$ against $H_1:\mu>0$ at $5\%$ with $60$ monthly returns. The test rejects for $T>t_{59,0.05}\approx1.671$, or $\widehat{\SR}>0.216$.
+
+  \textit{Observed ratio.} With $\widehat{\SR}=0.20$, $t_{\rm obs}=\sqrt{60}(0.20)\approx1.55$. The one-sided $p$-value is $\Prob(t_{59}\ge t_{\rm obs})\approx0.063$ ($0.127$ two-sided). We fail to reject.
+
+  \textit{True ratio.} With $\SR=0.20$ ($\SR_{\rm ann}\approx0.69$), the same $1.55$ is now the noncentrality. The chance of rejecting is
+  \[
+    \Prob\!\left(t_{59}(0.20\sqrt{60})>t_{59,0.05}\right)\approx0.455.
+  \]
+  The test misses a signal of this size more than half the time.
+
+  \textit{Planning a study.} For $80\%$ power the normal approximation gives $(2.487/0.20)^2$, or $155$ full months one-sided and $197$ two-sided using $2.802$. Searching over integer $n$ with the exact noncentral $t$ probabilities gives $156$ and $199$ months, respectively.
+\end{example}
+
+\begin{remark}[The contribution of one observation]\label{rmk:srinfluence}
+  Write $x_t=(r_t-\mu)/\sigma$ for the standardized return. Linearizing $\bar r/S$ around $(\mu,\sigma)$ gives
+  \[
+    \widehat{\SR}-\SR\approx\frac1n\sum_{t=1}^n\Big(x_t-\frac{\SR}{2}\,(x_t^2-1)\Big).
+  \]
+  The first term is the error of the mean and the second the error of the volatility. The variance of one summand gives the large-sample variance of the estimate. For i.i.d.\ returns with skewness $\gamma_3$ and kurtosis $\gamma_4$ this is \cite{Mertens2002}
+  \[
+    \Var(\widehat{\SR}) \approx \frac{1}{n}\!\left(1 - \gamma_3\,\SR + \frac{\gamma_4 - 1}{4}\,\SR^2\right).
+  \]
+  Normal moments $(0,3)$ recover \cref{ex:srse}. For a positive ratio, negative skewness and fat tails both add uncertainty. At $n=60$, $\SR=0.20$, $\gamma_3=-1$ and $\gamma_4=6$, the standard error rises from $0.130$ to $0.144$.
+\end{remark}
+
+\begin{example}[Is one strategy better than another?]\label{ex:srdiff}
+  Over ten years, strategies A and B have monthly ratios $0.25$ and $0.15$. Their $95\%$ intervals, $0.25\pm0.18$ and $0.15\pm0.18$, overlap almost entirely. This does not settle the question. Correlated strategies share most of their estimation errors, and shared errors cancel in the difference.
+
+  For bivariate normal returns with correlation $\rho$, the two contributions in \cref{rmk:srinfluence} have covariance $\rho+\frac12\rho^2\SR_1\SR_2$. Hence
+  \[
+    \Var\big(\widehat{\SR}_1-\widehat{\SR}_2\big)\approx\frac1n\Big[2(1-\rho)+\tfrac12\big(\SR_1^2+\SR_2^2-2\rho^2\,\SR_1\SR_2\big)\Big].
+  \]
+  This is the variance of \cite{JobsonKorkie1981} as corrected by \cite{Memmel2003}. With $n=120$ and $\rho=0.9$ the standard error is $0.042$, and the difference of $0.10$ is $2.4$ standard errors. With $\rho=0$ the standard error is $0.130$, and the same difference is noise. The formula needs normal, independent observations. For fat tails and serial dependence, \cite{LedoitWolf2008} bootstrap the difference.
+\end{example}
+
+\begin{example}[Backtest length and selecting the best of $N$ trials]\label{ex:bestofN}
+  With a long record, approximate $T$ by $\cN(\sqrt Y\,\SR_{\rm ann},1)$. When the mean reaches $1.645$, the chance of rejecting is only $50\%$. For $80\%$ power we need an extra $0.842$ standard errors (\cref{ex:z1}). For example, at a true annual ratio of $1$, the required duration rises from $2.7$ to $6.2$ years (\cref{tab:srlen,fig:sharpesel}).
+
+  \begin{table}[htbp]
+    \centering
+    \small
+    \begin{tabular}{@{}lcccc@{}}
+      \toprule
+      $\SR_{\mathrm{ann}}$ & $0.5$ & $1.0$ & $1.5$ & $2.0$ \\
+      \midrule
+      Years for $50\%$ power (one-sided) & $10.8$ & $2.7$ & $1.2$ & $0.7$ \\
+      Years for $80\%$ power (one-sided) & $24.7$ & $6.2$ & $2.7$ & $1.5$ \\
+      Years for $80\%$ power (two-sided) & $31.4$ & $7.8$ & $3.5$ & $2.0$ \\
+      \bottomrule
+    \end{tabular}
+    \caption{Approximate years required for a $5\%$ test at each true annual Sharpe ratio. Doubling the ratio quarters the required duration.}
+    \label{tab:srlen}
+  \end{table}
+
+  Now consider $N$ independent backtests with zero true Sharpe ratios. For each, $\sqrt Y\,\widehat{\SR}_{\rm ann}\approx\cN(0,1)$. At least one crosses the unadjusted $5\%$ threshold with probability $1-0.95^N$, about $40\%$ for $N=10$ and $99.4\%$ for $N=100$.
+
+  If $M_N$ is the largest of $N$ independent standard normals, $\Prob(M_N\le z)=\Phi(z)^N$. Its mean is about $1.54$, $2.51$ and $3.24$ for $N=10,100,1000$. Over five years the best of $100$ noise strategies therefore has an expected annualized estimate of $2.51/\sqrt5\approx1.12$. Bonferroni raises the one-sided cutoff to $z_{0.05/100}/\sqrt5\approx1.47$ and remains valid under dependence. The \textit{deflated Sharpe ratio} \cite{BaileyLdP2014} also considers the effective trial count and non-normality.
+\end{example}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{pic/sharpe-selection.pdf}
+  \caption{On the left, the dotted curve gives only even odds of detecting a positive signal. On the right, the expected best five-year backtest crosses the unadjusted threshold as the number of strategies grows, even though all have zero expected excess return.}
+  \label{fig:sharpesel}
+\end{figure}
+
+\practice Selection is the main danger. An annual ratio of $1$ over four years gives $T=2$ and passes a single $5\%$ test. After decades of factor searches, Harvey, Liu and Zhu \cite{HLZ2016} propose a hurdle above $3$ for new equity factors. A higher hurdle does not replace other safeguards. Fix the rules before the test, use only data that were known at each decision, and keep a final period that played no role in choosing the strategy.
+
+Serial dependence also distorts the ratio. For stationary excess returns with autocorrelations $\rho_j$, the ratio over $q$ periods is \cite{Lo2002}
+\[
+  \SR_q=\sqrt q\,\SR\,/\sqrt{\mathrm{VR}(q)},
+\]
+where $\mathrm{VR}(q)$ is the variance ratio \eqref{eq:vr}. Positive autocorrelation, common in funds that hold illiquid assets, makes the usual $\sqrt q$ rule overstate a positive ratio.
+
+
+\subsection{Ordinary least squares}\label{sec:ols}
+A positive average return can reflect market exposure. To estimate the return left after accounting for that exposure, fit a regression. Ordinary least squares (OLS) relates a response $\y\in\bR^n$ to $k$ regressors, including an intercept, in $\X\in\bR^{n\times k}$ with $n>k$,
+\[
+  \y = \X\bbeta + \eps, \qquad \bbeta\in\bR^k,\; \eps\in\bR^n,
+\]
+where $\bbeta$ is a fixed unknown parameter vector and $\eps$ is unobserved noise.
+
+\paragraph{The estimator and its projection geometry.}
+Minimizing the residual sum of squares $\|\y - \X\bbeta\|^2$ yields the \textit{normal equations} $\X^\top\X\bhat = \X^\top\y$. When $\X$ has full column rank $k$, $\X^\top\X$ is positive definite and
+\begin{equation}\label{eq:ols}
+  \bhat = (\X^\top\X)^{-1}\X^\top\y.
+\end{equation}
+Write $\bm H=\X(\X^\top\X)^{-1}\X^\top$ and $\bm M=\bm I-\bm H$. These symmetric, idempotent matrices project onto the column space of $\X$ and its orthogonal complement. Thus
+\[
+  \y=\underbrace{\bm H\y}_{\yhat=\X\bhat}+\underbrace{\bm M\y}_{\hat{\eps}},
+  \qquad \X^\top\hat{\eps}=\mathbf0.
+\]
+The fitted vector is the closest point in the column space to $\y$. With an intercept, the residuals sum to zero and the fitted plane passes through $(\bar{\mathbf x},\bar y)$.
+
+\begin{example}[Simple regression]\label{ex:simplereg}
+  For $y_i = \alpha + \beta x_i + \varepsilon_i$,
+  \[
+    \hat{\alpha} = \bar{y} - \hat{\beta}\bar{x},
+    \qquad
+    \hat{\beta} = \frac{\sum_{i=1}^n(x_i-\bar{x})(y_i-\bar{y})}{\sum_{i=1}^n(x_i-\bar{x})^2} = \frac{\widehat{\Cov}(x,y)}{\widehat{\Var}(x)} = \hat{\rho}_{xy}\frac{s_y}{s_x}.
+  \]
+  For stock vs.\ market excess returns, $\hat{\beta}$ is the CAPM beta and $\hat{\alpha}$ is Jensen's alpha. OLS is \textit{asymmetric}. Regressing $x$ on $y$ gives slope $\hat{\rho}_{xy}s_x/s_y$, whose reciprocal equals $\hat{\beta}$ only when $|\hat{\rho}_{xy}| = 1$. The choice of response therefore changes the hedge ratio of a pair (\cref{ex:pairs}).
+\end{example}
+
+\Needspace{10\baselineskip}
+\paragraph{Classical assumptions and Gauss--Markov.}
+When is OLS a good estimator? Each conclusion below needs only part of this list.
+\begin{enumerate}[label=(A\arabic*),leftmargin=*]
+  \item The model $\y = \X\bbeta+\eps$ is linear in fixed parameters $\bbeta$.
+  \item The design has full column rank, $\rank(\X)=k$.
+  \item Strict exogeneity means $\E[\eps\mid\X]=\mathbf0$.
+  \item Errors are conditionally homoskedastic and uncorrelated, $\Cov(\eps\mid\X)=\sigma^2\bm I$.
+  \item For exact Gaussian inference assume $\eps\mid\X\sim\cN(\mathbf0,\sigma^2\bm I)$.
+\end{enumerate}
+Substituting $\y = \X\bbeta + \eps$ into \eqref{eq:ols} yields the error decomposition $\bhat = \bbeta + (\X^\top\X)^{-1}\X^\top\eps$. Under (A1)--(A3), OLS is unbiased, so $\E[\bhat\mid\X]=\bbeta$. Adding (A4) gives
+\[
+  \Cov(\bhat\mid\X) = \sigma^2(\X^\top\X)^{-1}.
+\]
+With two slope regressors and an intercept, positive correlation between the regressors implies negative correlation between the two slope estimates.
+
+\begin{theorem}[Gauss--Markov]\label{thm:gm}
+  Under (A1)--(A4), OLS is the best linear unbiased estimator (BLUE). For every linear unbiased estimator $\tilde{\bbeta} = \bm{A}\y$, the difference $\Cov(\tilde{\bbeta}\mid\X) - \Cov(\bhat\mid\X)$ is positive semi-definite.
+\end{theorem}
+\begin{proof}
+  Write $\bm{A} = (\X^\top\X)^{-1}\X^\top + \bm{C}$. Unbiasedness for all $\bbeta$ requires $\bm{C}\X = \bm{0}$, whence $\Cov(\tilde{\bbeta}\mid\X) = \sigma^2\bm{A}\bm{A}^\top = \sigma^2(\X^\top\X)^{-1} + \sigma^2\bm{C}\bm{C}^\top \succeq \Cov(\bhat\mid\X)$.
+\end{proof}
+
+\paragraph{Inference.}
+The error variance $\sigma^2$ is estimated unbiasedly by the squared \textit{residual standard error} $s^2 = \hat{\eps}^\top\hat{\eps}/(n-k)$.
+
+\begin{remark}[Residual degrees of freedom]\label{rmk:resdof}
+  Because $\hat{\eps} = \bm{M}\eps$ and $\bm{M}$ is an orthogonal projection, $\rank(\bm{M}) = \tr(\bm{M}) = n - \tr(\bm{H}) = n - k$. Hence $\E[\hat{\eps}^\top\hat{\eps}\mid\X] = \sigma^2\tr(\bm{M}) = (n-k)\sigma^2$, so $s^2$ is unbiased. Under (A5), $\hat{\eps}^\top\hat{\eps}/\sigma^2 \sim \chi^2_{n-k}$ independently of $\bhat$, generalizing \cref{thm:normsample}.
+\end{remark}
+
+Under (A1)--(A5), the preceding independence yields exact inference. For a hypothesized value $\beta_{j,0}$,
+\[
+  \widehat{\SE}(\hat\beta_j)=s\sqrt{[(\X^\top\X)^{-1}]_{jj}},\qquad
+  \frac{\hat\beta_j-\beta_{j,0}}{\widehat{\SE}(\hat\beta_j)}\sim t_{n-k}\quad\text{under }H_0.
+\]
+Invert the test for the interval $\hat\beta_j\pm t_{n-k,\alpha/2}\widehat{\SE}(\hat\beta_j)$. Without normality a normal approximation requires a CLT for the regression scores and a consistent variance estimate.
+
+\begin{example}[Standard errors in simple regression]\label{ex:olssimp}
+  With $\SSx_x = \sum_i(x_i-\bar{x})^2$,
+  \[
+    \SE(\hat{\beta}) = \frac{s}{\sqrt{\SSx_x}}, \qquad
+    \SE(\hat{\alpha}) = s\sqrt{\frac{1}{n} + \frac{\bar{x}^2}{\SSx_x}}, \qquad
+    \widehat{\Cov}(\hat{\alpha},\hat{\beta}) = -\frac{\bar{x}}{\SSx_x}s^2.
+  \]
+  Greater dispersion in $x$ sharpens the slope estimate. When $\bar{x} > 0$, slope and intercept errors are negatively correlated because the fitted line pivots around $(\bar{x},\bar{y})$.
+\end{example}
+
+\paragraph{Goodness of fit.}
+Suppose we guess a person's weight. With no other information the best constant guess is $\bar y$, and it leaves the \textit{total sum of squares} $\sum_i(y_i-\bar y)^2$. Given the heights, the regression leaves the \textit{residual sum of squares} $\hat{\eps}^\top\hat{\eps}$. The \textit{coefficient of determination}
+\[
+  R^2=1-\frac{\hat{\eps}^\top\hat{\eps}}{\sum_i(y_i-\bar y)^2}
+\]
+is the fraction of squared error that the regressors remove. With an intercept it equals $\corr(\y,\yhat)^2$ when the correlation exists, and $\hat\rho_{xy}^2$ in simple regression. Without an intercept the same formula can be negative. Adding predictors can only improve or preserve in-sample fit, so \textit{adjusted} $R^2$ penalizes extra parameters,
+\[
+  \bar{R}^2 = 1 - (1 - R^2)\frac{n-1}{n-k}.
+\]
+Under (A1)--(A5), testing all slopes jointly against zero uses $F=[R^2/(k-1)]/[(1-R^2)/(n-k)]\sim F_{k-1,n-k}$ under the null. For $k=2$, $F=t^2$ and $|t|=\sqrt{(n-2)R^2/(1-R^2)}$. At $n=1000$, even $R^2=0.01$ gives $|t|\approx3.18$.
+
+\paragraph{Partialling out.}
+How much does a signal explain beyond market, sector and style exposures? We can put the signal and the controls in one regression. Or we can first regress both the signal and the response on the controls, and then regress one residual on the other. The two procedures give the same slope.
+
+\begin{theorem}[Frisch--Waugh--Lovell]\label{thm:fwl}
+  Partition $\X = [\X_1\;\; \X_2]$ and let $\bm{M}_1 = \bm{I} - \X_1(\X_1^\top\X_1)^{-1}\X_1^\top$ project orthogonally to $\operatorname{col}(\X_1)$. Then the OLS estimate $\bhat_2$ from the full regression of $\y$ on $[\X_1\;\;\X_2]$ equals the OLS estimate from regressing $\bm{M}_1\y$ on $\bm{M}_1\X_2$, with identical residuals.
+\end{theorem}
+\begin{proof}
+  The full regression gives $\y=\X_1\bhat_1+\X_2\bhat_2+\hat{\eps}$ with $\X^\top\hat{\eps}=\mathbf0$. Apply $\bm M_1$. It annihilates $\X_1$ and fixes $\hat{\eps}$, so
+  \[
+    \bm M_1\y=\bm M_1\X_2\,\bhat_2+\hat{\eps}.
+  \]
+  This is the second regression if its normal equations hold. They do, since $(\bm M_1\X_2)^\top\hat{\eps}=\X_2^\top\bm M_1\hat{\eps}=\X_2^\top\hat{\eps}=\mathbf0$. Full column rank of $\X$ makes the solution unique \cite{FrischWaugh1933,Lovell1963}.
+\end{proof}
+
+A slope is identified only by the part of its regressor that the others cannot explain. For conventional standard errors in the second regression, keep the full model's residual degrees of freedom.
+
+\paragraph{Multicollinearity.}
+Apply the theorem to one nonconstant column $x_j$. Let $R_j^2$ come from regressing $x_j$ on all remaining columns, including the intercept. What is left of $x_j$ has squared length $(1-R_j^2)\sum_i(x_{ij}-\bar x_j)^2$, so
+\[
+  \Var(\hat{\beta}_j\mid\X) = \frac{\sigma^2}{\sum_i(x_{ij}-\bar{x}_j)^2}\cdot\mathrm{VIF}_j,
+  \qquad
+  \mathrm{VIF}_j = \frac{1}{1 - R_j^2}.
+\]
+A variance inflation factor (VIF) above $10$ is a common warning sign. A high overall $R^2$ can coexist with imprecise individual slopes when the regressors carry similar information.
+
+
+\subsection{When the regression assumptions fail}\label{sec:olsfail}
+Returns have changing variances and shared shocks, and regressors are measured with error. Which conclusions of the last subsection survive? The answer depends on which assumption fails. Failures of (A4) leave the slope unbiased and spoil its standard error. Failures of (A3) spoil the slope itself.
+
+\paragraph{Heteroskedasticity and autocorrelation.}
+Error variance may vary across stocks or over time (\cref{sec:vol}). If (A1)--(A3) still hold, OLS stays unbiased but the usual standard errors can err in either direction. A robust covariance estimate has the sandwich form
+\[
+  \widehat{\Cov}(\bhat) = (\X^\top\X)^{-1}\,\hat{\bm{\Omega}}\,(\X^\top\X)^{-1},
+\]
+where $\hat{\bm{\Omega}}$ estimates the covariance of the sum of regression scores.
+\begin{itemize}
+  \item \textit{White (HC0)} \cite{White1980}. With uncorrelated scores $\mathbf x_i\varepsilon_i$ and heterogeneous variances, use $\hat{\bm{\Omega}}=\sum_i\hat\varepsilon_i^2\mathbf x_i\mathbf x_i^\top$. HC3 divides each squared residual by $(1-H_{ii})^2$ to account for leverage.
+  \item \textit{Newey--West (HAC)} \cite{NeweyWest1987}. With weak serial dependence, include sample cross-products through lag $L$,
+  \[
+    \hat{\bm{\Omega}} = \hat{\bm{\Gamma}}_0 + \sum_{l=1}^L \!\left(1 - \frac{l}{L+1}\right)\!\big(\hat{\bm{\Gamma}}_l + \hat{\bm{\Gamma}}_l^\top\big),
+    \qquad
+    \hat{\bm{\Gamma}}_l = \sum_{t=l+1}^n \hat{\varepsilon}_t\hat{\varepsilon}_{t-l}\mathbf{x}_t\mathbf{x}_{t-l}^\top,
+  \]
+  where Bartlett weights keep $\hat{\bm{\Omega}}$ positive semi-definite. Consistency generally requires $L$ to grow slowly with $n$.
+\end{itemize}
+
+\paragraph{What does overlap cost?}
+Suppose $u_t$ sums $h$ consecutive i.i.d.\ zero-mean shocks of variance $\sigma^2$. Two such sums $j<h$ periods apart share $h-j$ shocks. Thus $u_t$ is MA($h-1$) with long-run variance
+\[
+  \gamma_0+2\sum_{j=1}^{h-1}\gamma_j
+  =\sigma^2\left[h+2\sum_{j=1}^{h-1}(h-j)\right]=h^2\sigma^2.
+\]
+Treating the sums as independent uses only $\gamma_0=h\sigma^2$, understating the standard error of their mean by a factor approaching $\sqrt h$. For a regression slope, dependence in $\mathbf x_t\varepsilon_t$ matters. A fixed Bartlett cutoff $L=h-1$ includes the overlap lags but downweights them, so it need not remove the bias.
+
+\paragraph{Endogeneity.}
+A covariance correction cannot fix correlation between regressors and errors. The next two probability limits assume sample moments converge to their population counterparts.
+
+\begin{remark}[Attenuation bias (errors-in-variables)]\label{rmk:eiv}
+  Suppose $y = \alpha + \beta x + \varepsilon$ satisfies (A1)--(A4), but we observe only $x^* = x + u$ with independent zero-mean noise $u$. Then
+  \[
+    \plim\hat{\beta} = \frac{\Cov(y, x^*)}{\Var(x^*)} = \beta\,\frac{\sigma_x^2}{\sigma_x^2 + \sigma_u^2}.
+  \]
+  The \textit{reliability ratio} $\sigma_x^2/(\sigma_x^2+\sigma_u^2)$ attenuates the limiting slope. In the observed regression the error is $\varepsilon-\beta u$, so its covariance with $x^*$ is $-\beta\sigma_u^2$. Estimated betas in a second-pass regression can introduce this problem (\cref{rmk:fm}).
+\end{remark}
+
+\begin{remark}[Omitted variable bias]
+  If the true model is $y = \beta_0 + \beta_1 x_1 + \beta_2 x_2 + \varepsilon$ ($\E[\varepsilon\mid x_1,x_2] = 0$) but $x_2$ is omitted, regressing $y$ on $x_1$ alone gives
+  \[
+    \plim\hat{\gamma}_1 = \beta_1 + \beta_2\,\frac{\Cov(x_1, x_2)}{\Var(x_1)}.
+  \]
+  The bias equals $\beta_2$ times the slope of $x_2$ on $x_1$, vanishing exactly when $\beta_2 = 0$ or $\Cov(x_1,x_2) = 0$. Apparent ``alpha'' that merely reflects exposure to an omitted risk factor is a classic instance (\cref{sec:factor}).
+\end{remark}
+
+\begin{remark}[Regularization by ridge regression]
+  When $\X^\top\X$ is ill-conditioned, small changes in data can produce large changes in slopes. Center the response and predictors, standardize predictors as appropriate and omit the intercept from the penalty. For this centered design, ridge regression gives $\bhat_\lambda=(\X^\top\X+\lambda\bm I)^{-1}\X^\top\y$ with $\lambda>0$. The singular value decomposition $\X=\bm U\bm D\bm V^\top$ shows which directions shrink,
+  \[
+    \X\bhat_\lambda=\sum_j\frac{d_j^2}{d_j^2+\lambda}\mathbf u_j\mathbf u_j^\top\y.
+  \]
+  Small singular values give the strongest shrinkage. This trades bias for reduced variance along the least stable principal directions (\cref{sec:pca}).
+\end{remark}
+
+\begin{example}[OLS and robust standard errors in Python]\label{ex:pyols}
+  Compare three estimates of the same slope's uncertainty. In this simulation, the error variance grows with $|x_1|$, and adjacent errors share a shock.
+\Needspace{16\baselineskip}
+\begin{lstlisting}
+import numpy as np
+import statsmodels.api as sm
+
+rng = np.random.default_rng(0)
+n = 200
+x1, x2 = rng.normal(size=n), rng.normal(size=n)
+u = rng.normal(size=n + 1)
+y = 1 + 2*x1 - 0.5*x2 + (1 + abs(x1)) * (u[1:] + 0.6*u[:-1])
+
+X = sm.add_constant(np.column_stack([x1, x2]))
+model = sm.OLS(y, X)
+res = model.fit()
+res_hc = model.fit(cov_type="HC3")
+res_hac = model.fit(cov_type="HAC", cov_kwds={"maxlags": 5})
+for fit in (res, res_hc, res_hac):
+    print(fit.params[1], fit.bse[1])    # same slope, different errors
+\end{lstlisting}
+  The slope is $2.543$ in all three fits. The conventional, HC3 and HAC standard errors are $0.166$, $0.249$ and $0.206$. In a given sample a correction can move the standard error in either direction.
+\end{example}
+
+\practice Use HC3 for a cross-section and HAC for a single time series, with $L$ at least as long as any overlap. In a panel, returns on the same date share shocks. Cluster by date or use the Fama--MacBeth procedure (\cref{rmk:fm}). None of these corrects a biased slope. For that one needs a better regressor, more controls or a different design.
+
+
+\subsection{Principal component analysis}\label{sec:pca}
+OLS singles out a response. What if we want a few directions that capture how all variables move together? For a vector $r\in\bR^k$ with covariance $\Sigma_r$, \textit{principal component analysis} (PCA) chooses a unit vector $w_1$ maximizing $\Var(w_1^\top r)=w_1^\top\Sigma_r w_1$. Each subsequent direction maximizes variance subject to unit length and orthogonality to the previous directions. The spectral theorem gives $\Sigma_r=\sum_{i=1}^k\lambda_i e_i e_i^\top$ with orthonormal eigenvectors and $\lambda_1\ge\dots\ge\lambda_k\ge0$.
+
+\begin{theorem}[Principal components]\label{thm:pca}
+  The $i$-th principal component of $r$ is $y_i = e_i^\top r$ ($i = 1,\dots,k$), with $\Var(y_i) = \lambda_i$ and $\Cov(y_i, y_j) = e_i^\top\Sigma_r e_j = 0$ for $i \neq j$.
+\end{theorem}
+\begin{proof}
+  Write a unit vector orthogonal to the first $i-1$ directions as $w=\sum_{j=i}^k c_je_j$. Then
+  \[
+    \Var(w^\top r)=\sum_{j=i}^k\lambda_j c_j^2\le\lambda_i\sum_{j=i}^k c_j^2=\lambda_i.
+  \]
+  Taking $w=e_i$ attains the bound. Signs are arbitrary and a repeated eigenvalue allows any orthonormal basis of its eigenspace. Orthogonality gives $e_i^\top\Sigma_r e_j=\lambda_j e_i^\top e_j=0$ for $i\ne j$.
+\end{proof}
+
+Orthogonality preserves total variance: $\sum_{i=1}^k \Var(r_i) = \tr(\Sigma_r) = \sum_{i=1}^k \lambda_i$, so the first $m$ components explain $(\lambda_1+\dots+\lambda_m)/\tr(\Sigma_r)$ of total variance. By the Eckart--Young theorem, $\Sigma_m = \sum_{i=1}^m \lambda_i e_i e_i^\top$ is the optimal rank-$m$ Frobenius approximation to $\Sigma_r$, with error $\|\Sigma_r - \Sigma_m\|_F^2 = \sum_{i>m}\lambda_i^2$. In practice, $m$ is selected via a \textit{scree plot}, a variance threshold, or the Marchenko--Pastur edge (\cref{rmk:rmt}).
+
+For stationary, ergodic vector returns $r_1,\dots,r_T$, estimate $\Sigma_r$ with $\hat\Sigma_r=(T-1)^{-1}\sum_t(r_t-\bar r)(r_t-\bar r)^\top$. Scale matters, since volatile assets dominate the covariance matrix. The sample correlation matrix $D_s^{-1}\hat\Sigma_rD_s^{-1}$, with the sample standard deviations on the diagonal of $D_s$, gives each asset unit variance.
+
+\begin{remark}[Computation by SVD]
+  Form the centered $T\times k$ matrix $\tilde{\bm R}$ with rows $(r_t-\bar r)^\top$. Its thin SVD $\tilde{\bm R}=\bm U\bm D\bm V^\top$ gives $\hat\Sigma_r=\bm V\bm D^2\bm V^\top/(T-1)$ and scores $\tilde{\bm R}\bm V=\bm U\bm D$. The variances are $\hat\lambda_i=d_i^2/(T-1)$. This avoids forming a cross-product matrix, which would square the condition number.
+\end{remark}
+
+\begin{remark}[PCA, OLS and factor analysis]
+  In two dimensions, the first principal direction minimizes squared \textit{orthogonal} distances to a line through the sample mean. OLS minimizes squared \textit{vertical} distances (\cref{fig:olspca}). A hedge ratio fitted by PCA treats the two series symmetrically in the chosen units. Whether the resulting spread is stationary is a separate question (\cref{ex:pairs}). A factor model also separates common variation from specific risk (\cref{sec:factor}).
+\end{remark}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{pic/ols-pca-rmt.pdf}
+  \caption{For the marked point, OLS measures the vertical error and PCA the perpendicular distance. On the right, two simulated factors stand out in a sample of $100$ assets over $400$ periods. The noise curve and edge use the mean of the remaining eigenvalues as their variance scale.}
+  \label{fig:olspca}
+\end{figure}
+
+\begin{example}[PCA of the yield curve]\label{ex:yc}
+  Three directions often capture most of the variation in yield changes across maturities \cite{LittermanScheinkman1991}. The \textit{level} has loadings of similar size and sign, a nearly parallel shift. The \textit{slope} changes sign once, and the \textit{curvature} moves short and long maturities against the middle. A butterfly trade, such as long $5$y against $2$y and $10$y, is weighted to neutralize level and slope.
+\end{example}
+
+\begin{example}[Equities and statistical arbitrage]\label{ex:eigenport}
+  For an equicorrelation matrix with $\rho>0$, the leading direction is proportional to $(1,\dots,1)^\top$ and explains $[1+(k-1)\rho]/k$ of total variance. This is why the first component of equity returns resembles the market. Later ones can reflect sectors or styles.
+
+  An eigenvector of the correlation matrix becomes a portfolio with weights proportional to $e_{ij}/\hat\sigma_j$. Avellaneda and Lee \cite{AvellanedaLee2010} regress each stock on the leading eigenportfolios, fit an Ornstein--Uhlenbeck process (\cref{rmk:halflife}) to the cumulative residual and trade its extremes.
+\end{example}
+
+\begin{example}[A small component can carry all the risk of a spread]\label{ex:pcspread}
+  Take two standardized returns $r_1,r_2$ with correlation $0.8$. Their covariance matrix and principal components are
+  \[
+    \Sigma=\begin{pmatrix}1&0.8\\0.8&1\end{pmatrix},
+    \qquad y_1=\frac{r_1+r_2}{\sqrt2},\qquad y_2=\frac{r_1-r_2}{\sqrt2}.
+  \]
+  The variances are $1+0.8=1.8$ and $1-0.8=0.2$. Keeping only $y_1$ captures $90\%$ of total variance. Yet a portfolio long one unit of the first standardized return and short one unit of the second earns $\sqrt2\,y_2$. Its variance is $0.4$, all of it in the discarded component.
+\end{example}
+
+\begin{remark}[Random matrix theory and covariance shrinkage]\label{rmk:rmt}
+  If $k$ return series are pure i.i.d.\ noise with unit variance and $k,T\to\infty$ at fixed aspect ratio $q = k/T\in(0,1]$, the eigenvalues of the sample correlation matrix fill the \textit{Marchenko--Pastur} support \cite{MarchenkoPastur1967}
+  \[
+    [\lambda_-,\;\lambda_+], \qquad \lambda_\pm = \big(1 \pm \sqrt{q}\big)^2.
+  \]
+  At $k/T=1/4$ this interval is $[0.25,2.25]$, so unrelated assets can produce a leading variance more than twice the true value (\cref{fig:olspca}). In equity data few eigenvalues clear the edge \cite{Laloux1999}.
+
+  Inverting a noisy covariance matrix magnifies errors in its smallest eigenvalues. \textit{Eigenvalue clipping} replaces bulk eigenvalues by their average, preserving the trace. \textit{Linear shrinkage} \cite{LedoitWolf2004} uses $\hat\Sigma=\delta\bm F+(1-\delta)\hat\Sigma_r$ with a structured target $\bm F$ and $\delta\in[0,1]$ chosen to reduce the expected squared error.
+\end{remark}
+
+\practice Standardize first if volatilities differ. Judge the number of components by the portfolios the model must measure and not only by the share of total variance. Loadings move over time, so re-estimate them on rolling windows with a fixed sign convention. When two eigenvalues are close, only the plane they span is stable.
+
+\begin{recap}{stats}{Statistics}
+  \begin{itemize}[leftmargin=*]
+    \item \textit{Sampling.} For i.i.d.\ observations with finite positive variance, $\SE(\bar X)=\sigma/\sqrt n$. The Studentized mean has an exact $t_{n-1}$ law under normality and a normal limit more generally.
+    \item \textit{Estimation.} MSE combines variance and squared bias. In a regular model the information bound for an unbiased scalar estimator is $1/(nI(\te))$. A regular MLE achieves this precision asymptotically.
+    \item \textit{Testing.} Size is the largest null rejection probability. Power under an alternative is the probability of detecting that effect. Inverting level-$\alpha$ tests gives confidence sets with coverage at least $1-\alpha$.
+    \item \textit{Sharpe ratio.} For i.i.d.\ normal excess returns, $\sqrt n\,\widehat{\SR}\sim t_{n-1}(\sqrt n\,\SR)$. The difference of two ratios has variance about $2(1-\rho)/n$ when both are small. Serial dependence changes annualization. Selecting the best backtest changes the sampling law.
+    \item \textit{OLS and PCA.} OLS projects the response onto the regressor space. Under Gauss--Markov it is BLUE. A slope uses only the part of its regressor that the others cannot explain. PCA chooses orthogonal directions of maximal variance, with variance shares $\lambda_i/\tr(\Sigma_r)$.
+  \end{itemize}
+\end{recap}
+
+\begin{review}
+  \qa{Why divide by $n-1$?}
+     {Centering the sample removes one degree of freedom. The expected sum of squared deviations is $(n-1)\sigma^2$.}
+  \qa{What does $p=0.03$ measure?}
+     {Under the null, outcomes at least as extreme have probability $3\%$. It is not the probability of the null.}
+  \qa{What changes when the monthly Sharpe of $0.20$ is observed or assumed true?}
+     {Over $60$ i.i.d.\ normal months the observed value gives $p\approx0.063$ one-sided. The true value gives about $45.5\%$ power at $5\%$.}
+  \qa{Two strategies have overlapping confidence intervals for their Sharpe ratios. Can the difference still be significant?}
+     {Yes. With correlation $\rho$ near one the shared errors cancel, and the variance of the difference is about $2(1-\rho)/n$ (\cref{ex:srdiff}).}
+  \qa{How do you test a signal against a set of controls with one simple regression?}
+     {Regress the signal and the response on the controls, then regress one residual on the other. The slope equals the slope in the full regression (\cref{thm:fwl}).}
+  \qa{Why might a high $R^2$ coexist with weak individual $t$-statistics?}
+     {The regressors are correlated. Together they explain the response, and little is left for each one. Check the VIFs.}
+  \qa{What if every row is duplicated?}
+     {The slopes stay fixed, and the usual standard errors shrink by about $\sqrt2$ with no gain in information.}
+  \qa{Why can overlapping returns distort inference?}
+     {Adjacent sums share shocks, so there are fewer independent observations than rows.}
+  \qa{Can a model explaining $90\%$ of total variance assign zero risk to a risky portfolio?}
+     {Yes. A spread can lie entirely in a discarded principal direction (\cref{ex:pcspread}).}
+\end{review}

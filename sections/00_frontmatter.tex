@@ -1,0 +1,43 @@
+\section*{Notation}\label{sec:notation}
+\markboth{Notation}{}
+\addcontentsline{toc}{section}{Notation}
+The \hyperref[sec:sheet]{formula sheet} links to derivations and review pages. The \hyperref[sec:results]{index of named results} lists all definitions, theorems, examples and remarks.
+
+\medskip\noindent\textbf{Probability and statistics.}
+On $(\Omega,\cF,\Prob)$, $\cF_t$ is the information available at time $t$. We write $\Prob,\E$ for the physical measure and its expectation and $\Q,\EQ$ for the risk-neutral ones. In $\cN(\mu,\sigma^2)$ the second argument is the variance. For a standard normal $Z$, $\Phi$ is the cdf and $n=\Phi'$ the density. Critical values cut off the upper tail, $\Prob(Z>z_\alpha)=\alpha$, and likewise for $t_{k,\alpha}$ and $\chi^2_{k,\alpha}$. A hat marks an estimate. For instance, $\widehat{\SR}=\bar r/S$ estimates the Sharpe ratio $\SR=\mu/\sigma$ of excess returns per period. We write $\ln$ for the natural logarithm, $\SE$ for a standard error and bp for a basis point, $0.01\%$.
+
+\medskip\noindent\textbf{Time and units.}
+In \crefrange{sec:stoch}{sec:greeks}, $T$ is the horizon in years, $\tau=T-t$ the time left and $r$ the continuously compounded interest rate. Rates and volatilities enter formulas as decimals. In \cref{sec:stats,sec:ts} the sample length is $n$ or $T$ observations.
+
+\medskip\noindent\textbf{Shocks.}
+The error of a regression is $\eps$. In a time series, $a_t$ is the innovation and $z_t=a_t/\sigma_t$ its standardized version. Noise in an observed price is $\eta_i$ with variance $\omega^2$.
+
+\medskip
+{\small
+\renewcommand{\arraystretch}{1.16}
+\noindent\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.10\linewidth}>{\raggedright\arraybackslash}p{\dimexpr0.90\linewidth-2\tabcolsep\relax}@{}}
+\toprule
+\textbf{Symbol} & \textbf{Meaning in context} \\
+\midrule
+$\Theta$ & Market price of risk $(\mu-r)/\sigma$ (\cref{sec:rnm,sec:dpp}), option theta $V_t$ (\cref{sec:theta}) or parameter space (\cref{sec:stats}).\\
+$\Delta$ & Option delta $V_S$ (\cref{sec:delta}) or a difference such as $\Delta x_t=x_t-x_{t-1}$.\\
+$\Pi$ & Hedged wealth including cash (\cref{sec:dynhedge}) or the matrix $\alpha\beta^\top$ of an error correction model (\cref{sec:mts}).\\
+$S$, $s$ & Stock or mid-price $S$. Sample standard deviation $S$ or $s$ (\cref{sec:sampling,sec:ols}). Bid--ask spread $s$ (\cref{sec:hft}).\\
+$P$, $r$ & Put price or pool price $P$ (\cref{sec:bsm,sec:amm}). Interest rate $r$, return $r_t$ (\cref{sec:ts}), reservation price $r(t,q)$ (\cref{sec:mm}) or price ratio $r=p/P$ (\cref{sec:lvr}).\\
+$a$, $b$ & Best ask and bid (\cref{sec:hft}). Hedge ratio $b$ of a pair (\cref{sec:mts}). Permanent impact $b$ (\cref{sec:liqMO}).\\
+$f$ & Density $f_\te$ (\cref{sec:stats}), factor returns $f_t$ (\cref{sec:factor}), running reward (\cref{sec:dpp}) or pool fee (\cref{sec:amm}).\\
+$h$ & Forecast origin (\cref{sec:arma}), rebalancing interval (\cref{sec:discretehedge}), markout horizon (\cref{sec:costs}) or continuation value $h(t,q)$ (\cref{sec:control}).\\
+$\alpha$ & Significance level, intercept, factor alpha, GARCH coefficient $\alpha_1$ (\cref{sec:vol}), adjustment speeds (\cref{sec:mts}) or terminal penalty (\cref{sec:control}).\\
+$\beta$ & Regression slope, factor loading, GARCH coefficient $\beta_1$ (\cref{sec:vol}) or cointegrating vector (\cref{sec:mts}).\\
+$\gamma$ & Skewness $\gamma_3$ and kurtosis $\gamma_4$ (\cref{sec:sampling}), autocovariance $\gamma_\ell$ (\cref{sec:stationarity}), asymmetry $\gamma_1$ (\cref{sec:vol}) or urgency $\sqrt{\phi/k}$ (\cref{sec:liqMO}).\\
+$\te$ & Generic parameter (\cref{sec:stats}), moving-average coefficient (\cref{sec:arma}) or liquidation threshold (\cref{sec:defiother}).\\
+$\varepsilon$ & Rate of uninformed orders (\cref{sec:roll}), adverse selection per fill $\varepsilon^\pm$ (\cref{sec:mm}) or a small log move (\cref{sec:lvr}).\\
+$\rho$, $\varrho$ & Correlation, autocorrelation $\rho_\ell$ or option rho (\cref{sec:rho}). Absolute risk aversion $\varrho$ (\cref{sec:control}).\\
+$\lambda$ & Eigenvalue (\cref{sec:pca}), EWMA decay (\cref{sec:vol}), Kyle's slope (\cref{sec:spread}) or arrival rate (\cref{sec:control,sec:lvr}).\\
+$\kappa$ & Speed of mean reversion (\cref{rmk:halflife}) or decay of fill rates (\cref{sec:control}).\\
+$\phi$ & AR coefficient (\cref{sec:arma}) or running penalty (\cref{sec:control}).\\
+$\delta$ & Noncentrality (\cref{sec:testing}) or quote offset (\cref{sec:control}).\\
+$\nu$ & Vega (\cref{sec:vega}) or trading rate (\cref{sec:liqMO}).\\
+\bottomrule
+\end{tabular}\par
+}

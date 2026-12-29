@@ -1,0 +1,319 @@
+\section{Decentralized Finance}\label{sec:defi}
+\indexresults{defi}
+A market maker in an order book can cancel a stale quote. What happens when a public formula sets the price and nobody can cancel it? In \textit{decentralized finance} (DeFi), exchanges and lenders are programs on a public blockchain. Anyone can read their rules and trade against them. The questions of \cref{sec:hft} return, and many of them now have exact answers.
+
+\Cref{sec:eth} describes the blockchain as a trading venue. \Cref{sec:amm} derives prices from a pool of two tokens, and \cref{sec:lvr} derives the cost of supplying the pool. \Cref{sec:mev} asks who gains from the order of trades. \Cref{sec:defiother} applies the same formulas to loans and price oracles, and \cref{tab:tradfi-defi} lists the correspondences with \cref{sec:hft}.
+
+\paragraph{Conventions and references.}
+Protocol details describe the Ethereum main chain in December 2026. Upgrades change them. General references are \cite{ME2} for Ethereum and \cite{Schar,XuSoK,LeharParlour} for market design. A centralized exchange is a CEX and a decentralized one a DEX. In a pool of tokens X and Y, prices are in units of Y per unit of X. Our running example holds $1{,}000$ ETH and $4{,}000{,}000$ USDC. Its price is $4{,}000$ USDC per ETH and its value is $8$ million USDC.
+
+
+\subsection{Ethereum as a trading venue}\label{sec:eth}
+When does a trade happen on a blockchain, and what does it cost?
+
+\paragraph{State and transactions.}
+Ethereum is a ledger that every node recomputes. A block is an ordered list of transactions, and each transaction changes the state left by the one before it. An account is controlled either by a private key or by code. Such code is a \textit{smart contract}, and a token is a contract that keeps a table of balances.
+
+One transaction can call many contracts. It is \textit{atomic}. If a required step fails, all its changes are undone and only the fee is lost. A trader can thus insist that both legs of an arbitrage succeed or neither does. Two separate exchanges cannot promise this.
+
+\paragraph{Blocks and finality.}
+Time is divided into \textit{slots} of $12$ seconds. In each slot one \textit{validator} may propose a block. A block is final after about two \textit{epochs} of $32$ slots, roughly $13$ minutes. Until then it can still be replaced. A trade therefore has three times that matter: when it is sent, its place in a block and when the block is final.
+
+Prices on a CEX move during the $12$ seconds, and a pool's price cannot. Each block opens with a gap between the two. \textit{Rollups} execute trades off the main chain in shorter blocks and post the data to it. Usually a single sequencer decides their order.
+
+\paragraph{Gas.}
+Each operation uses \textit{gas}. A simple transfer of ETH uses $21{,}000$ units and a swap several times as much. The price per unit is a base fee, which is destroyed, plus a tip for the block's producer. A fee does not depend on the size of the trade. Five dollars is $50$~bp of a \$1,000 trade and $0.5$~bp of a \$100,000 trade.
+
+\begin{example}[The base fee as a feedback rule]\label{ex:eip1559}
+  Each block has a gas target $G$ and a limit $2G$. If block $n$ uses $g_n$, the next base fee is, up to rounding,
+  \[
+    b_{n+1}=b_n\left(1+\frac{g_n-G}{8G}\right)
+  \]
+  (\href{https://eips.ethereum.org/EIPS/eip-1559}{EIP-1559}). A full block raises the fee by $12.5\%$ and an empty block lowers it by $12.5\%$. The fee settles where demand equals the target. Twenty full blocks in a row take four minutes and multiply the fee by $1.125^{20}\approx10.5$. Runs of full blocks are likely in a crash, when many traders act at once.
+\end{example}
+
+\begin{example}[Reading a price from the log]\label{ex:swaplog}
+  Contracts record each trade in a public log. The \texttt{Swap} event of Uniswap v3 gives the signed changes $A_0,A_1$ of the pool's two balances and a number $z$ called \texttt{sqrtPriceX96}. Balances are integers, with $10^{d_i}$ units to one token. The average price of the trade and the pool price just after it, in token~1 per token~0, are
+  \[
+    P_{\mathrm{avg}}=-\frac{A_1}{A_0}\,10^{d_0-d_1},
+    \qquad
+    P_{\mathrm{after}}=\left(\frac{z}{2^{96}}\right)^2 10^{d_0-d_1}.
+  \]
+  The first includes the fee and the impact of the trade. The second is the starting point of the next trade. Using it as the trade price is like valuing a purchase at the last level reached in the book (\cref{ex:walk}).
+\end{example}
+
+\practice The chain gives a complete record of executed trades in exact order. Sort by block, transaction index and log index, and check the contract's address, since anyone can issue a token with a familiar name. An address is not a person. One trader may use many, and a router trades for thousands. Volume may include trades made only to collect rewards.
+
+
+\subsection{Automated market makers}\label{sec:amm}
+Posting and cancelling quotes on Ethereum would cost gas each time, and a stale quote would wait until the next block. An \textit{automated market maker} (AMM) does without quotes. \textit{Liquidity providers} (LPs) deposit two tokens in a pool, and a fixed rule computes what a trader receives.
+
+\begin{definition}[Constant function market maker]\label{def:cfmm}
+  Let $\varphi(x,y)$ be differentiable with positive partial derivatives and let $f\in[0,1)$ be the fee. A trader who sells $\Delta x$ to a pool with reserves $(x,y)$ receives the $\Delta y$ that solves
+  \[
+    \varphi\big(x+(1-f)\Delta x,\;y-\Delta y\big)=\varphi(x,y).
+  \]
+\end{definition}
+
+Without a fee the reserves move along a level curve of $\varphi$. The price of a small trade is the slope of the curve, $P=-\dif y/\dif x=\varphi_x/\varphi_y$.
+
+\paragraph{Constant product.}
+Take $xy=L^2$. Then $P=y/x$, and the price determines the reserves,
+\begin{equation}\label{eq:cpmm}
+  x=\frac{L}{\sqrt P},\qquad y=L\sqrt P,\qquad V(P)=xP+y=2L\sqrt P .
+\end{equation}
+At the pool price both reserves have the same value. The constant $L$ is called \textit{liquidity}. No trade can empty the pool, because the price of a token rises without bound as its reserve falls to zero.
+
+\begin{example}[A swap and its impact]\label{ex:uniswapv2}
+  Sell $\Delta x$ and put $u=\Delta x/x$. The rule gives
+  \[
+    \Delta y=y\,\frac{(1-f)u}{1+(1-f)u},\qquad
+    \frac{P_{\mathrm{avg}}}{P}=\frac{1-f}{1+(1-f)u},\qquad
+    \frac{P_{\mathrm{after}}}{P}=\frac{1}{(1+u)(1+(1-f)u)} .
+  \]
+  The last formula holds when the fee stays in the pool, as in Uniswap v2. In the running example, a sale of $10$ ETH at a fee of $30$~bp returns $39{,}486$ USDC. The average price is $3{,}948.6$ and the pool price falls to $3{,}921.3$. The seller gives up $1.28\%$ relative to $4{,}000$, of which $0.30\%$ is the fee and the rest is impact.
+\end{example}
+
+For small trades without a fee the average price falls by the fraction $u$ and the pool price by $2u$. Impact is linear, as in Kyle's model (\cref{thm:kyle}) with $\lambda=2P/x$. Here $\lambda$ is fixed by the deposits and does not react to information.
+
+\paragraph{When is arbitrage worthwhile?}
+Let $p$ be the outside price. A sale to the pool brings $(1-f)P$ per unit and a purchase costs $P/(1-f)$. Arbitrage therefore pays only if $p$ lies outside the band
+\[
+  (1-f)P\le p\le\frac{P}{1-f}.
+\]
+The fee acts as a half-spread around the pool price.
+
+\paragraph{Other curves.}
+The curvature of the level curve decides the impact (left panel of \cref{fig:amm}). The line $x+y=k$ has none, but any lasting price gap empties one side. StableSwap stays close to this line near equal reserves and bends sharply away from them. It suits two tokens that should trade at par, until one of them does not. In a pool with constant $\prod_ix_i^{w_i}$ and $\sum_iw_i=1$, token $i$ always makes up the fraction $w_i$ of the value. In Uniswap v3 and v4 each LP chooses a price range (\cref{rmk:univ3}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{pic/amm-curves.pdf}
+  \caption{Left: four pools that start at $x=y=1$ with price one. A flatter curve gives less impact for a small trade. Right: the return of an LP relative to holding the initial tokens, without fees. A narrower range loses more for the same move.}
+  \label{fig:amm}
+\end{figure}
+
+
+\subsection{What liquidity providers pay}\label{sec:lvr}
+A pool changes its price only when somebody trades. When the outside price moves, the first trader to notice buys the cheap token from the pool. How much does the pool lose?
+
+Suppose the outside price of ETH rises by $5\%$ to $4{,}200$. An arbitrageur buys ETH from the running pool until its price is also $4{,}200$. Without fees the profit is about $2{,}440$ USDC, or $3$~bp of the pool's value. The next result gives this profit for every move, and then adds up the moves.
+
+\begin{theorem}[Impermanent loss and loss-versus-rebalancing]\label{thm:lvr}
+  Consider a constant-product pool with liquidity $L$ and no fee. Measure value in Y and let interest be zero.
+  \begin{enumerate}[label=(\roman*)]
+    \item Let the outside price jump from the pool price $P$ to $p=rP$. The arbitrageur who moves the pool to $p$ earns
+    \begin{equation}\label{eq:arbprofit}
+      \frac{L}{\sqrt P}\big(\sqrt p-\sqrt P\big)^2=V(p)\,\frac{(\sqrt r-1)^2}{2\sqrt r}.
+    \end{equation}
+    The LP is behind an investor who kept the initial tokens by the same amount. The ratio of their values is
+    \begin{equation}\label{eq:il}
+      \frac{V_{\mathrm{LP}}}{V_{\mathrm{hold}}}=\frac{2\sqrt r}{1+r}\le1 .
+    \end{equation}
+    This ratio minus one is the \textit{impermanent loss}. It is the same for $r$ and $1/r$.
+    \item Let the outside price follow a geometric Brownian motion with volatility $\sigma$, and let arbitrageurs keep the pool at that price. Compare the LP with a trader who always holds the same $x(P_t)$ units of X but trades them at outside prices. The LP falls behind at the rate
+    \begin{equation}\label{eq:lvr}
+      \tfrac12\sigma^2P_t^2\,|V''(P_t)|=\frac{\sigma^2}{8}\,V(P_t).
+    \end{equation}
+    This is \textit{loss-versus-rebalancing} (LVR) \cite{Milionis2022}.
+  \end{enumerate}
+\end{theorem}
+\begin{proof}
+  For (i), the arbitrageur pays $L(\sqrt p-\sqrt P)$ in Y and receives X worth $pL(1/\sqrt P-1/\sqrt p)$. The difference is \eqref{eq:arbprofit}. The initial tokens are now worth $Lp/\sqrt P+L\sqrt P$ and the pool $2L\sqrt p$ by \eqref{eq:cpmm}. Their difference is the same expression, and their ratio is \eqref{eq:il}.
+
+  For (ii), $V'(P)=L/\sqrt P=x(P)$ and $V''(P)=-V(P)/(4P^2)$. The value $R$ of the other trader satisfies $\dif R_t=x(P_t)\dif P_t$. By It\^o's lemma (\cref{thm:itolemma}),
+  \[
+    \dif V(P_t)=x(P_t)\dif P_t+\tfrac12V''(P_t)\sigma^2P_t^2\dif t,\qquad
+    \dif\,(R_t-V(P_t))=\tfrac18\sigma^2V(P_t)\dif t. \qedhere
+  \]
+\end{proof}
+
+The two parts are one calculation. For a small log move $\varepsilon$, the profit \eqref{eq:arbprofit} is about $V\varepsilon^2/8$. The squares of the moves add up to $\sigma^2$ per unit of time. LVR is the sum of all arbitrage profits, and impermanent loss sees only the first and the last price.
+
+\begin{example}[A round trip]\label{ex:lpcycle}
+  A pool starts at $x=y=1$. The price rises to $4$ and returns to $1$, and arbitrageurs trade after each move. By \eqref{eq:arbprofit} with $L=1$, they earn $(2-1)^2/1=1$ on the way up and $(1-2)^2/2=0.5$ on the way down.
+  \begin{center}
+    \small
+    \begin{tabular}{@{}lrrrr@{}}
+      \toprule
+      & Price & Units of X & Pool value & Rebalancing trader \\
+      \midrule
+      Start & $1$ & $1$ & $2$ & $2$ \\
+      After the rise & $4$ & $1/2$ & $4$ & $5$ \\
+      After the return & $1$ & $1$ & $2$ & $3.50$ \\
+      \bottomrule
+    \end{tabular}
+  \end{center}
+  The pool ends with its original tokens, so its impermanent loss is zero. It still sold half a unit for $1$ and bought it back for $1$, when the market paid $2$ and asked $0.50$. The trader at outside prices is ahead by $1.50$.
+\end{example}
+
+\paragraph{Fees against LVR.}
+Since $V''<0$, an LP is short gamma (\cref{sec:gamma}). An option seller collects a premium for this risk, and the LP collects fees. If the volume is $v$ per day, an LP who hedges the exposure $x(P)$ gains on average when the fees $fv$ exceed the rate \eqref{eq:lvr}. At a daily volatility of $5\%$, LVR is $3.1$~bp of the pool per day, about $11\%$ per year. With a fee of $30$~bp, about $10\%$ of the pool's value must trade every day to cover it.
+
+Fees also slow the arbitrageurs, who wait until the gap exceeds the fee. If blocks arrive as a Poisson process of rate $\lambda$, the fraction of blocks with an arbitrage trade is \cite{MilionisFees}
+\[
+  \frac{1}{1+f\sqrt{2\lambda}/\sigma}.
+\]
+For small fees and fast blocks, arbitrageurs keep about this fraction of LVR, and the rest returns to the pool as fees. With $12$-second blocks and the numbers above it is $12\%$. Shorter blocks help LPs in this model. Jumps in the price and delays in reaching the block limit the gain.
+
+\begin{remark}[Concentrated liquidity]\label{rmk:univ3}
+  In \href{https://uniswap.org/whitepaper-v3.pdf}{Uniswap v3} an LP chooses a price range $[P_a,P_b]$. Inside it the position trades like a full pool with liquidity $L$. It needs only the tokens that can be sold before the price leaves the range,
+  \[
+    x=L\left(\frac1{\sqrt P}-\frac1{\sqrt{P_b}}\right),\qquad
+    y=L\left(\sqrt P-\sqrt{P_a}\right).
+  \]
+  Outside the range it holds a single token and earns no fees.
+
+  Center the range at the current price, $[P/c,\,cP]$. Both holdings are $1-c^{-1/2}$ times those of a full pool. One dollar therefore supplies $1/(1-c^{-1/2})$ times as much liquidity, $5.4$ times for $c=1.5$ and $21.5$ times for $c=1.1$. The value is $2L\sqrt P$ minus a linear function of $P$, so gamma and LVR per dollar grow by the same factor. Concentration is leverage. If all LPs concentrate equally, they share the same fees and pay more LVR, unless the extra depth attracts trades.
+
+  A range above the current price that is funded with X sells X as the price rises. It resembles a limit sell order, except that a falling price undoes the sale.
+\end{remark}
+
+\practice Judge an LP position by fees minus LVR, since the exposure to the price can be hedged on a CEX. The question is then whether fees overpay for realized variance, as in gamma scalping (\cref{sec:dynhedge}). A dealer widens the spread when volatility rises, and a pool with a fixed fee cannot. Its LPs lose most on the days with the largest moves. Range positions also need repositioning, which costs gas and turns impermanent losses into realized ones \cite{HeimbachV3}.
+
+
+\subsection{Maximal extractable value}\label{sec:mev}
+Pending transactions are visible before they execute. What can someone gain who decides their order?
+
+\begin{example}[A sandwich]\label{ex:sandwich}
+  A user sells $10$ ETH to the running pool. Without fees the user should receive $39{,}604$ USDC. An attacker sells $10$ ETH just before and buys $10$ ETH back just after. The user now sells at a lower price and receives $38{,}827$, which is $777$ less.
+
+  The attacker gains exactly these $777$. The final state of a fee-free pool depends only on the sum of the trades, so the pool ends where it would have ended anyway. What the user loses, the attacker wins.
+
+  With a fee $f$ the attacker pays twice. The user's sale of $\Delta x$ moves the pool price by the fraction $2\Delta x/x$. A small attack therefore pays only if $2\Delta x/x>2f$. At $30$~bp this protects sales below about $3$ ETH.
+\end{example}
+
+Users can state a minimum output. If the pool cannot deliver it, the trade fails and costs only gas. A limit of $1\%$ below the quote caps the loss at $1\%$ of the trade, and an attacker will take most of that when the trade is large enough. Tight limits and private submission help.
+
+\begin{definition}[Maximal extractable value (MEV)]\label{def:mev}
+  MEV is the largest value that can be gained by including, excluding or ordering transactions in a block, beyond the block reward and the gas fees \cite{Daian2020}.
+\end{definition}
+
+Sandwiches are one source. The largest gaps to trade on are those between a pool and a CEX, whose total is the LVR of \cref{thm:lvr}. An arbitrage between two pools settles in one transaction and risks only gas. An arbitrage against a CEX has two separate legs, so the trader carries inventory between them. A third source is the bonus for liquidating a loan (\cref{sec:defiother}).
+
+\paragraph{Who keeps the value?}
+Early traders outbid each other with public tips \cite{Daian2020}. The auction has since moved to a separate market, \href{https://ethereum.org/developers/docs/mev/}{MEV-Boost} (\cref{fig:pbs}). \textit{Searchers} find trades and submit them in ordered bundles. \textit{Builders} assemble whole blocks and bid for the slot. A \textit{relay} checks the bids and hides the content until the proposer has signed the best one. This is \textit{proposer--builder separation}. An \href{https://ethereum.org/roadmap/glamsterdam/}{upgrade} set tentatively for January 2027 moves it into the protocol.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+    >=stealth,
+    box/.style={draw=Accent, fill=Accent!5, rounded corners=2.5pt,
+                minimum width=1.74cm, minimum height=0.86cm,
+                align=center, font=\footnotesize},
+    altbox/.style={draw=Crimson, fill=Crimson!5, rounded corners=2.5pt,
+                   minimum width=1.82cm, minimum height=0.86cm,
+                   align=center, font=\footnotesize},
+    lbl/.style={font=\scriptsize, align=center, text=black!75}
+  ]
+    \node[box]    (u)  {\textbf{Users}\\{\scriptsize swaps, loans}};
+    \node[altbox, right=1.23cm of u] (s)  {\textbf{Searchers}\\{\scriptsize find trades}};
+    \node[box, right=1.02cm of s]    (b)  {\textbf{Builders}\\{\scriptsize assemble blocks}};
+    \node[box, right=1.00cm of b]    (r)  {\textbf{Relays}\\{\scriptsize check bids}};
+    \node[box, right=0.95cm of r]    (p)  {\textbf{Proposer}\\{\scriptsize signs header}};
+
+    \draw[->, thick, Accent] (u) -- node[above, lbl] {public\\mempool} (s);
+    \draw[->, thick, Crimson] (s) -- node[above, lbl] {bundles\\+ tips} (b);
+    \draw[->, thick, Accent] (b) -- node[above, lbl] {blocks\\+ bids} (r);
+    \draw[->, thick, Accent] (r) -- node[above, lbl] {top\\bid} (p);
+
+    \draw[->, thick, Teal] (u.south) -- ++(0,-0.89)
+      -| node[pos=0.25, below, lbl, text=Teal] {private order flow} (b.south);
+    \draw[->, thick, dashed, Teal] ([xshift=-0.25cm]b.south) -- ++(0,-0.53)
+      -| node[pos=0.25, above, lbl, text=Teal] {possible rebate} ([xshift=0.25cm]u.south);
+  \end{tikzpicture}
+  \caption{The route of a trade into a block. Searchers watch the public mempool. A private route sends the trade to a builder unseen, and some auctions pay the user a rebate.}
+  \label{fig:pbs}
+\end{figure}
+
+Competition decides the split. When many searchers see the same gap, they bid away almost all of it, and the value ends with the proposer. A builder who alone sees an order keeps the value. In the race for stale quotes the first message wins (\cref{sec:hftstrat}). Here the highest bid wins.
+
+
+\subsection{Loans, oracles and perpetual futures}\label{sec:defiother}
+A lending contract cannot take a borrower to court. How does it get its money back?
+
+\paragraph{Collateral and liquidation.}
+The borrower first deposits more than the loan is worth. If collateral $i$ has value $c_i$ and liquidation threshold $\theta_i<1$, the \textit{health factor} of a debt $D$ is
+\[
+  \mathrm{HF}=\frac{\sum_ic_i\theta_i}{D}.
+\]
+Once it falls below one, anyone may repay part of the debt and take collateral at a discount.
+
+\begin{example}[Room for the liquidator]\label{ex:liquidation}
+  A borrower deposits $10$ ETH at $4{,}000$ and borrows $24{,}000$ USDC at threshold $0.8$. The health factor is $32{,}000/24{,}000=1.33$. It reaches one when ETH falls to $24{,}000/(10\times0.8)=3{,}000$. With a bonus of $5\%$, full repayment pays as long as the collateral is worth $1.05$ times the debt, down to a price of $2{,}520$. The lender is safe if somebody acts between these prices. A jump through the gap leaves a bad debt.
+\end{example}
+
+\paragraph{Oracles.}
+The health factor needs a price, supplied by an \textit{oracle}. Could it simply read the price of a pool? A \textit{flash loan} shows the danger. It lends any available amount without collateral, because loan and repayment sit in the same transaction. If the repayment fails, so does the loan \cite{Qin2021}.
+
+\begin{example}[The cost of a false price]\label{ex:oracle}
+  An attacker wants the running pool to show $6{,}000$ instead of $4{,}000$, so $r=1.5$. This takes $L(\sqrt{6{,}000}-\sqrt{4{,}000})\approx899{,}000$ USDC.
+  \begin{itemize}
+    \item \textit{Within one transaction.} The attacker borrows the money, moves the price, uses the false price elsewhere and trades back. The cost is the fee on both trades, about $5{,}400$ USDC.
+    \item \textit{Until the next block.} Arbitrageurs restore the price, and the attacker loses what they earn. By \eqref{eq:arbprofit} this is $V(\sqrt r-1)^2/(2\sqrt r)$ with $V=8$ million, about $165{,}000$ USDC.
+    \item \textit{A time average over $50$ blocks.} The attacker pays the last amount in every block, about $8.2$ million USDC. Raising the average by half within a single block requires a price $26$ times too high and costs $13$ million.
+  \end{itemize}
+  A pool price becomes reliable only when a false price must last.
+\end{example}
+
+The time average has its own weakness, since it lags in a crash. A feed that combines several exchanges reacts faster but relies on its operators. See \cite{AngerisChitra2020} for pools as oracles in general.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.26}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.27\linewidth}>{\raggedright\arraybackslash}p{0.67\linewidth}@{}}
+    \toprule
+    Traditional markets & DeFi counterpart \\
+    \midrule
+    Depth of the book & Set by the reserves. A small trade moves the price by $2P/x$ per unit. \\
+    Bid--ask spread & The band from $(1-f)P$ to $P/(1-f)$, plus gas. \\
+    Adverse selection & LVR, $\sigma^2V/8$ per unit of time. \\
+    Speed race & An auction for the place in the block. \\
+    Trade tape & Public logs in exact order. Pending and failed trades are missing. \\
+    Clearing & One transaction settles as a whole. It is final after about $13$ minutes. \\
+    Dark pool & Private submission to builders. \\
+    Margin call & Liquidation by anyone, for a bonus. \\
+    \bottomrule
+  \end{tabular}
+  \caption{The same economic functions in two kinds of markets.}
+  \label{tab:tradfi-defi}
+\end{table}
+
+\paragraph{Perpetual futures.}
+A \textit{perpetual future} never expires, so no final settlement ties it to the spot price. A regular \textit{funding} payment does this instead. Suppose that every eight hours the longs pay the shorts the relative premium of the future over the spot index. A trader who buys spot and sells the future then collects the premium three times a day. If money costs $5\%$ per year, this trade pays once the premium exceeds $5\%/1{,}095\approx0.5$~bp. Such trades hold the two prices together. They fail when a sharp rally liquidates the short future before the gain on the spot position can be moved to cover it.
+
+\practice A contract can run exactly as written and still lose money. The loan trusts the oracle, the oracle trusts a pool, and the pool trusts its tokens \cite{Schar}. A stablecoin adds a promise that is backed by reserves, by collateral or only by demand for a second token. The last kind failed with UST in May 2022. Ask what a position is worth when one of these promises is broken.
+
+\begin{recap}{defi}{Decentralized finance}
+  \begin{itemize}
+    \item \textit{Pool.} With $xy=L^2$, the price is $y/x$ and the value is $2L\sqrt P$. A sale of the fraction $u$ of the reserve lowers the average price by $u$ and the pool price by $2u$, before fees.
+    \item \textit{Liquidity providers.} They are short gamma. Arbitrageurs earn $V\varepsilon^2/8$ from each small move, which adds up to $\sigma^2V/8$ per unit of time. Fees must cover it.
+    \item \textit{Concentration.} The range $[P/c,cP]$ multiplies liquidity, gamma and LVR per dollar by $1/(1-c^{-1/2})$.
+    \item \textit{Order.} A sandwich turns the user's slippage into the attacker's profit. Competing bids pass public opportunities on to the proposer.
+    \item \textit{Oracles.} A pool price costs only fees to distort within one transaction. A long time average on a deep pool costs millions.
+  \end{itemize}
+\end{recap}
+
+\begin{review}
+  \qa{Sell $\Delta x$ to a constant-product pool with fee $f$. What do you receive?}
+     {$y(1-f)u/(1+(1-f)u)$ with $u=\Delta x/x$ (\cref{ex:uniswapv2}).}
+  \qa{What is the impermanent loss when the price doubles?}
+     {$2\sqrt2/3-1\approx-5.7\%$, the same as when it halves. A fourfold move costs $20\%$.}
+  \qa{The price returns to its starting point. Has the LP lost anything?}
+     {Impermanent loss is zero. The arbitrage profits of the two moves are gone (\cref{ex:lpcycle}).}
+  \qa{Fees exceed impermanent loss. Is the LP doing well?}
+     {Not necessarily. The hedged position earns fees minus LVR.}
+  \qa{Why does LVR look like a gamma cost?}
+     {It is $\frac12\sigma^2P^2|V''|$, the same term that an option seller pays under delta hedging.}
+  \qa{What does concentration do?}
+     {It is leverage. Liquidity, gamma and LVR per dollar grow together. Fee income also depends on the other LPs.}
+  \qa{Why is a sandwich zero-sum in a fee-free pool?}
+     {The final reserves depend only on the net trade, so the user's loss is the attacker's gain.}
+  \qa{How does the base fee react to a run of full blocks?}
+     {It grows by $12.5\%$ per block, about tenfold in four minutes.}
+  \qa{Why not use a pool's spot price as an oracle?}
+     {A flash loan can move it and move it back in one transaction, for the price of the fees.}
+  \qa{How does an arbitrage between two pools differ from one against a CEX?}
+     {The first settles in one transaction. The second leaves an open position between its legs.}
+\end{review}

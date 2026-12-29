@@ -1,0 +1,396 @@
+\section{Market Microstructure}\label{sec:hft}
+\indexresults{hft}
+A trader buys at the ask. The seller has earned half the spread relative to the mid-price. Has the seller made money? If the quotes then move up by more than the half-spread, the seller has lost. What a trade costs, and who earns that cost, depend on how soon one side needs to trade and on what the other side knows.
+
+\Cref{sec:lob,sec:spread,sec:roll} describe the order book, explain the spread and recover it from prices. \Cref{sec:fairprice,sec:hfdata} look for a fair price between trades and sample it. \Cref{sec:costs,sec:impact} measure what a trade costs and how it moves the price. \Cref{sec:algos,sec:hftstrat} apply these measurements to large orders and to fast strategies. \Cref{sec:control} turns the same trade-offs into optimization problems.
+
+\paragraph{Conventions and references.}
+The best bid is $b$, the best ask is $a$, the spread is $s=a-b$ and the mid-price is $m=(a+b)/2$. A trade has sign $d=+1$ if the buyer initiated it and $d=-1$ if the seller did. General references are \cite{Aldridge} and \cite[Part~I]{CJP}. Institutional details refer to US equities unless stated otherwise.
+
+
+\subsection{The limit order book}\label{sec:lob}
+What happens to an order after it is sent? The answer depends on the orders already waiting.
+
+\paragraph{Orders and the book.}
+A \textit{market order} (MO) trades at once against the orders available. A \textit{limit order} (LO) states the worst price it accepts. It trades as far as that price allows, and the rest waits. The waiting orders form the \textit{limit order book} (LOB). The quantity at each price is the \textit{depth}, and the best bid and ask together are the \textit{touch}. Prices move in steps of one \textit{tick}, which is one cent in the examples (\cref{fig:lob-markout}).
+
+\begin{example}[Walking the book]\label{ex:walk}
+  The best bid is $35.65$. Sellers offer $100$ shares at $35.67$, $200$ at $35.68$ and $100$ at $35.69$. A buy for $250$ shares takes the entire first level and $150$ shares at the second. Its average price is
+  \[
+    \bar p=\frac{100(35.67)+150(35.68)}{250}=35.676.
+  \]
+  Relative to the initial mid of $35.66$, the buyer pays $1.6$ cents per share. One cent comes from crossing the spread and $0.6$ cents from walking the book. Only $50$ shares remain at the new best ask of $35.68$. The spread widens to three cents and the mid rises by half a cent, even if the trade carries no news.
+\end{example}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{pic/lob-markout.pdf}
+  \caption{On the left, the bid has $420$ shares and the ask has $120$. The size-weighted mid (\cref{sec:fairprice}) lies closer to the thin side. On the right, each trade starts at the touch. Once the mid has moved by more than the half-spread in the direction of the trade, the liquidity provider has a loss (\cref{sec:costs}). Both panels use illustrative data.}
+  \label{fig:lob-markout}
+\end{figure}
+
+\paragraph{Priority.}
+Better prices trade first. At the same price most stock exchanges use \textit{price--time priority}, in which the earliest order trades first. Some futures markets use \textit{pro rata} matching, in which each order receives a share proportional to its size. Under time priority a place in the queue has value. The front of the queue fills against small orders. The back fills mainly when a large order takes the whole level, and then the price tends to move against the new position.
+
+The tick decides how much the queue matters. If the spread is almost always one tick (a \textit{large-tick} stock), nobody can offer a better price inside it, and traders compete for queue position. In a \textit{small-tick} stock a trader can jump the queue by improving the price a little.
+
+\paragraph{Make or take.}
+An order that takes liquidity pays for \textit{immediacy}. An order that makes liquidity is paid for waiting, if it trades.
+
+\begin{example}[The price of patience]\label{ex:maketake}
+  The spread is one cent, the fee for taking is $0.3$ cents and the rebate for making is $0.2$ cents. A buyer who crosses the spread pays $0.5+0.3=0.8$ cents above the mid. A buyer whose bid is filled pays $0.5+0.2=0.7$ cents below it. The difference of $1.5$ cents looks like free money. Two effects reduce it.
+  \begin{itemize}
+    \item \textit{Execution risk.} The bid may not fill. It fails most often when the price rises, and the buyer then pays more.
+    \item \textit{Adverse selection.} The bid fills most easily when the price is about to fall. If the mid drops by $0.6$ cents on average after a fill, the gain shrinks to $0.1$ cents.
+  \end{itemize}
+  Copeland and Galai \cite{CopelandGalai1983} compare the resting bid with a put option given to the market. Until the bid is canceled, anyone may sell at that strike. The option is worth more when prices are volatile and when others react faster.
+\end{example}
+
+\paragraph{Venues, rules and data.}
+US stocks trade on many exchanges, in dark pools that do not display orders and with wholesalers that fill retail orders. The \textit{national best bid and offer} (NBBO) collects the best displayed quotes. A smart order router compares price, depth, fees and delay. On a \textit{maker--taker} venue the taker pays a fee and the maker receives a rebate. An inverted venue does the reverse, so a passive order that pays the fee there tends to fill sooner.
+
+Rules change, so date them. Rule~611 of Regulation NMS, adopted in 2005, protected displayed quotes against trades at worse prices on other venues. The \href{https://www.sec.gov/files/rules/final/2026/34-107265-fact-sheet.pdf}{SEC adopted its rescission} on December~18, 2026, effective $180$ days after publication in the Federal Register. A backtest must use the rules, ticks and fees of the trade date.
+
+Market data come in levels. Level~I shows the touch and the trades, Level~II the depth at each price and Level~III every order. Only Level~III shows the queue ahead of an order.
+
+
+\subsection{Why there is a spread}\label{sec:spread}
+Why does competition among dealers not drive the spread to zero? The spread pays for three things, which are processing orders, holding inventory and trading against better informed people. The first is a fee. The other two need a model.
+
+\paragraph{Inventory.}
+A dealer who sells more than it buys runs out of stock. One who pays more than it receives runs out of cash. Can fixed quotes avoid both?
+
+\begin{example}[Garman's dealer]\label{ex:garman}
+  Buyers arrive at Poisson rate $\lambda^a$ and pay $a$ for one share. Sellers arrive at rate $\lambda^b$ and receive $b$ \cite{Garman1976}. The dealer's inventory is a random walk with drift $\lambda^b-\lambda^a$. If the drift is not positive, inventory reaches zero with probability one. Cash has drift $\lambda^aa-\lambda^bb$, which must be positive for the same reason. Together the two conditions give
+  \[
+    \frac ab>\frac{\lambda^b}{\lambda^a}>1 .
+  \]
+  The dealer must buy more often than it sells and still take in more cash than it pays out. Only a spread allows both.
+\end{example}
+
+A better policy moves the quotes with inventory \cite{HoStoll1981}. After a large sale the dealer is short. It raises the bid to attract sellers and raises the ask to discourage buyers. \Cref{sec:mm} derives the size of this shift. In the approximation of \cref{rmk:AS}, a dealer with inventory $q$ and risk aversion $\varrho$ centers its quotes at $m-q\varrho\sigma^2(T-t)$. Inventory costs more when volatility is high and the wait is long.
+
+\paragraph{Adverse selection.}
+A dealer with no costs and no risk aversion still needs a spread, because an order carries information. The dealer must value the share \emph{given that a trade happens on that side}.
+
+\begin{example}[Glosten and Milgrom's dealer]\label{ex:gm}
+  A share is worth $V_L=99$ or $V_H=101$ with equal probability. With probability $\mu=0.2$ the next trader knows the value and trades on the right side. Otherwise the trader buys or sells at random \cite{GlostenMilgrom1985}.
+
+  A buy has probability $(1+\mu)/2$ if the value is high and $(1-\mu)/2$ if it is low, so Bayes' rule gives $\Prob(V=V_H\mid\text{buy})=(1+\mu)/2$. Competition forces a risk-neutral dealer to quote $a=\E[V\mid\text{buy}]$ and $b=\E[V\mid\text{sell}]$. With $\bar V=(V_L+V_H)/2$,
+  \[
+    a = \bar{V} + \frac{\mu}{2}(V_H - V_L), \qquad
+    b = \bar{V} - \frac{\mu}{2}(V_H - V_L), \qquad
+    a - b = \mu(V_H - V_L).
+  \]
+  The quotes are $99.80$ and $100.20$. In four trades out of five the dealer earns $0.20$ from an uninformed trader. In the fifth it loses $0.80$ to an informed one. The two balance exactly. The uninformed pay the informed, and the dealer passes the money on.
+\end{example}
+
+If trading continues, the dealer updates its estimate after each trade. Trade prices then form a martingale and converge to the true value, and the spread narrows.
+
+In this model every trade has the same size. Kyle asks how much an informed trader should trade when size reveals information.
+
+\begin{theorem}[Kyle, 1985]\label{thm:kyle}
+  An insider observes $v\sim\cN(p_0,\Sigma_0)$ and submits an order $x$. Noise traders submit an independent order $u\sim\cN(0,\sigma_u^2)$. A competitive dealer observes only the total $y = x + u$ and sets $p = \E[v\mid y]$. There is a unique linear equilibrium $x = \beta(v - p_0)$, $p = p_0 + \lambda y$, with
+  \[
+    \beta = \frac{\sigma_u}{\sqrt{\Sigma_0}}, \qquad
+    \lambda = \frac{\sqrt{\Sigma_0}}{2\sigma_u}, \qquad
+    \Var(v\mid y) = \frac{\Sigma_0}{2}, \qquad
+    \E[\text{insider profit}] = \frac{\sigma_u\sqrt{\Sigma_0}}{2}.
+  \]
+\end{theorem}
+\begin{proof}
+  Given $\lambda>0$, the insider maximizes $(v-p_0)x-\lambda x^2$, hence $\beta=1/(2\lambda)$. Since $v$ and $y$ are jointly Gaussian, the dealer uses the regression slope
+  \[
+    \lambda=\frac{\Cov(v,y)}{\Var(y)}
+    =\frac{\beta\Sigma_0}{\beta^2\Sigma_0+\sigma_u^2}.
+  \]
+  Combining these equations gives $\lambda^2=\Sigma_0/(4\sigma_u^2)$. Only the positive root makes the insider's objective concave. Then $\lambda\beta=1/2$, so the posterior variance is $\Sigma_0(1-\lambda\beta)=\Sigma_0/2$ and the insider earns $\beta\Sigma_0(1-\lambda\beta)$ in expectation \cite{Kyle1985}.
+\end{proof}
+
+The insider holds back, because each share moves the price against the rest of the order. On average the price moves half of the way to the value. Doubling the noise $\sigma_u$ doubles the depth $1/\lambda$, and the insider doubles the order and the profit. The price then reveals no more than before, because the insider hides in a larger crowd. If the insider can trade many times, the information enters the price gradually.
+
+\practice The three parts of the spread behave differently after a trade. The compensation for processing and inventory comes back as the price reverts. The compensation for information stays in the price. Glosten and Harris \cite{GlostenHarris1988} and Huang and Stoll \cite{HuangStoll1997} use this difference to estimate the parts. The models assume that the dealer knows how many traders are informed. When it does not, as around news, dealers often withdraw instead of quoting a wide spread.
+
+
+\subsection{Inferring spreads and information from trades}\label{sec:roll}
+How much do trade records alone tell us about the spread and about who is trading?
+
+\paragraph{The spread in trade prices.}
+Old data, bonds and small stocks often come without quotes. The spread still leaves a trace in trade prices. A buy at the ask followed by a sale at the bid lowers the price with no change in value, and the next buy raises it again. Successive price changes are negatively correlated.
+
+\begin{theorem}[Roll's implicit spread estimator, 1984]\label{thm:roll}
+  Suppose the efficient price $m_t$ is a random walk with increment variance $\sigma^2$, and trades occur at $p_t = m_t + c\,d_t$, where $c = s/2$ is the half-spread and the trade signs $d_t$ are i.i.d.\ with mean zero and independent of $m$. Then
+  \[
+    \Var(\Delta p_t) = \sigma^2 + 2c^2, \qquad
+    \Cov(\Delta p_t, \Delta p_{t-1}) = -c^2, \qquad
+    s = 2\sqrt{-\Cov(\Delta p_t,\Delta p_{t-1})},
+  \]
+  and $\Cov(\Delta p_t,\Delta p_{t-k}) = 0$ for all $k\geq 2$.
+\end{theorem}
+\begin{proof}
+  Write $\Delta p_t = \Delta m_t + c(d_t - d_{t-1})$. The two parts are independent, $\Var(d_t-d_{t-1}) = 2$ and $\Cov(d_t-d_{t-1}, d_{t-1}-d_{t-2}) = -\Var(d_{t-1}) = -1$ \cite{Roll1984}.
+\end{proof}
+
+A covariance of $-0.0004$ in squared dollars implies a spread of four cents. The autocovariances are those of an MA(1) (\cref{sec:arma}). In many samples the first autocovariance is positive, and the formula has no solution. Sampling error is one reason. Persistent trade signs and trades that move the mid are two others.
+
+\paragraph{The share of informed trades.}
+A day with many more buys than sells suggests that somebody trades on news. The PIN model turns daily counts into a probability.
+
+\begin{definition}[Probability of informed trading (PIN)]\label{def:pin}
+  News arrives on a given day with probability $\alpha$. It is bad with probability $\delta$ and good otherwise. Uninformed buys and sells each arrive at Poisson rate $\varepsilon$ every day. On news days informed orders arrive at rate $\mu$ on the side of the news, independently of the others. The long-run fraction of informed trades is \cite{Easley1996}
+  \[
+    \mathrm{PIN} = \frac{\alpha\mu}{\alpha\mu + 2\varepsilon}.
+  \]
+\end{definition}
+
+With news on $40\%$ of days, $50$ informed orders on such a day and $100$ uninformed orders on each side, PIN is $20/220\approx9\%$. The parameters come from daily counts of buys and sells. Their joint law is a mixture of three pairs of independent Poisson laws, one for each type of day, and maximum likelihood fits the mixture.
+
+\practice Roll's estimate serves where quotes are missing. For liquid stocks measure the spread directly. PIN depends on correct trade signs (\cref{sec:hfdata}). A volume-clock version called VPIN \cite{Easley2012} averages $|V^B-V^S|/V$ over buckets of equal volume $V$, where $V^B$ and $V^S$ are the volumes bought and sold. It was proposed as a warning signal after the 2010 Flash Crash. Andersen and Bondarenko \cite{AndersenBondarenko2014} dispute this. They find that VPIN peaked after the crash and that its predictive content comes mainly from trading intensity.
+
+
+\subsection{What is the fair price?}\label{sec:fairprice}
+A strategy needs one number for the value of the asset now. The last trade price bounces between bid and ask. The mid ignores the sizes in the book. Suppose $900$ shares are bid at $35.65$ and only $100$ are offered at $35.66$. The next move is more likely to be up, and the fair price should lie above the mid.
+
+\paragraph{The size-weighted mid.}
+A common proxy weights each price by the size on the \emph{opposite} side,
+\[
+  m^w = I\,a + (1-I)\,b,
+  \qquad I = \frac{Q^b}{Q^a + Q^b},
+\]
+where $Q^a$ and $Q^b$ are the sizes at the touch and $I$ is the \textit{imbalance}. In the book above $I=0.9$ and $m^w=35.659$. When is this a good forecast? It should depend on which queue empties first.
+
+\begin{example}[Which queue empties first?]\label{ex:queuerace}
+  Let the spread be one tick and let the two queue sizes move like symmetric random walks.
+
+  Suppose first that every share that leaves one queue joins the other. The total is constant, and the bid queue is a fair gambler's walk between $0$ and $Q^a+Q^b$. The ask empties first with probability exactly $I$. The size-weighted mid uses the right probability.
+
+  Suppose instead that the queues move independently with equal variance. In the Brownian limit the probability $u(Q^b,Q^a)$ is harmonic in the quadrant. It equals one on the axis $Q^a=0$ and zero on the axis $Q^b=0$. The polar angle has these properties up to scale, so
+  \[
+    \Prob(\text{ask empties first})=\frac2\pi\arctan\frac{Q^b}{Q^a}.
+  \]
+  For $420$ shares bid and $120$ offered, this is $0.82$ and $I$ is $0.78$. Cont and de Larrard \cite{ContLarrard2013} study such models with Poisson orders and cancellations.
+\end{example}
+
+\paragraph{The micro-price.}
+The size-weighted mid has a defect. In the book above, suppose the $100$ shares at $35.66$ are canceled and the next offer is $2{,}700$ shares at $35.67$. The imbalance drops to $0.25$ and $m^w$ falls from $35.659$ to $35.655$. A seller has withdrawn, and the estimate goes down. The proxy knows nothing about what usually happens next. Stoikov \cite{Stoikov2018} builds that knowledge into the definition.
+
+\begin{definition}[Micro-price]\label{def:microprice}
+  Let $\tau_1<\tau_2<\cdots$ be the times after $t$ at which the mid changes. The \textit{micro-price} is the limit, if it exists,
+  \[
+    m_t^{\mathrm{micro}}=\lim_{i\to\infty}\E[m_{\tau_i}\mid\cF_t].
+  \]
+\end{definition}
+
+It is the expected mid in the distant future, given the current book. By construction it is a martingale, and it needs no choice of horizon.
+
+How do we compute it? Assume that the state $x_t=(I_t,s_t)$ is Markov and that future changes of the mid do not depend on the price level. Let $g(x)=\E[m_{\tau_1}-m_t\mid x_t=x]$ be the expected next change. Let $(Bg)(x)=\E[g(x_{\tau_1})\mid x_t=x]$ be the expected change after that one, seen from today. Adding all future changes gives
+\begin{equation}\label{eq:microprice}
+  m_t^{\mathrm{micro}}=m_t+\big(g+Bg+B^2g+\cdots\big)(x_t).
+\end{equation}
+The series converges if bid and ask play symmetric roles and the chain of book states forgets its starting point. The expected change in the distant future is then zero.
+
+\begin{example}[A book with two states]\label{ex:microtwo}
+  Suppose the book is either bid-heavy or ask-heavy. From a bid-heavy book the mid next moves up half a tick with probability $0.8$ and down half a tick with probability $0.2$, so $g=0.3$ ticks. From an ask-heavy book $g=-0.3$. After each move the book stays on the same side with probability $q$. Then $Bg=(2q-1)g$, the series is geometric and the adjustment is
+  \[
+    \frac{0.3}{1-(2q-1)}=\frac{0.15}{1-q}\text{ ticks}.
+  \]
+  If a move tells nothing about the next book ($q=0.5$), the adjustment is the first step, $0.3$ ticks. If the imbalance tends to flip after a move ($q=0.4$), it is only $0.25$ ticks. If it tends to persist ($q=0.6$), it is $0.375$ ticks.
+\end{example}
+
+\practice Sort the quotes of one day by spread and imbalance. Estimate $g$ and $B$ by averages in each cell, make them symmetric between bid and ask, and sum \eqref{eq:microprice}. In Stoikov's examples the micro-price stays between bid and ask. The signal alone does not pay for crossing the spread. It helps to skew quotes, to time passive orders and to decide when to cancel. Displayed sizes omit hidden orders, and traders who know the rule can place orders to mislead it.
+
+
+\subsection{High-frequency data}\label{sec:hfdata}
+A daily bar compresses thousands of events into one number. At the level of events, the times, sizes and directions of trades carry information too. Four questions come up at once.
+
+\paragraph{Which clock?}
+A grid in calendar time has empty intervals at noon and crowded ones at the close. \textit{Event time} samples every $k$ trades, every $V$ shares or every $D$ dollars. Volume bars even out activity, and returns over them look closer to normal \cite{Easley2012}. To fill a gap, carry the last quote forward. Interpolating between two quotes uses the second one before it is known.
+
+The time between trades is itself predictable, because activity clusters. The \textit{autoregressive conditional duration} (ACD) model \cite{EngleRussell1998} copies GARCH (\cref{sec:vol}). With i.i.d.\ positive shocks $z_i$ of mean one, the duration $x_i$ satisfies
+\[
+  x_i=\psi_iz_i,\qquad
+  \psi_i=\alpha_0+\alpha_1x_{i-1}+\beta_1\psi_{i-1}.
+\]
+
+\paragraph{Who initiated the trade?}
+Many feeds do not say. Three rules estimate the sign.
+\begin{itemize}
+  \item The \textit{tick rule} compares the price with the last different price. Up is a buy, down a sell.
+  \item The \textit{quote rule} calls trades above the mid buys and those below it sells. It is silent at the mid.
+  \item \textit{Lee--Ready} \cite{LeeReady1991} uses the quote rule away from the mid and the tick rule at the mid.
+\end{itemize}
+On Nasdaq trades of known direction, their accuracy was about $78\%$, $76\%$ and $81\%$ \cite{EllisMichaelyOHara2000}. Trades inside the spread are the hard ones. Quotes and trades must be aligned in time first. Errors in signs carry over to PIN, to impact estimates and to markouts.
+
+\paragraph{How much noise is in a price?}
+Noise adds $2n\omega^2$ to realized variance (\cref{sec:rv}). At the level of trades this term can dominate.
+
+\begin{example}[Bid--ask bounce in realized variance]\label{ex:bouncerv}
+  A stock trades at $\$50$ with a one-cent spread and a daily volatility of $1\%$. Bounce of half a cent is noise of $\omega=1$ basis point. With $10{,}000$ trades a day, the bias is $2\cdot10^4$ squared basis points, and the true variance is $10^4$. Realized variance from every trade is three times too large, and volatility appears to be $1.73\%$. Using the mid removes the bounce but not the noise from the tick grid.
+\end{example}
+
+\paragraph{What else changes at high frequency?}
+Correlations between assets shrink as the interval gets shorter, mainly because the assets do not trade at the same moments. This is the \textit{Epps effect} \cite{Epps1979}. Volume and volatility follow a daily pattern, high near the open and the close and low at noon. Remove this pattern before fitting a model, or it will look like predictability.
+
+
+\subsection{Measuring trading costs}\label{sec:costs}
+A cost needs a benchmark. The buyer compares the price paid with the price at the time of the decision. The liquidity provider compares it with the mid some time after the trade. These are two views of the same trade.
+
+\paragraph{Implementation shortfall.}
+A manager decides at price $p_d$ to buy $X$ shares. The order reaches the market at $p_0$, buys $x_j$ shares at prices $p_j$ and stops with the price at $p_T$. Perold's \textit{implementation shortfall} \cite{Perold1988} compares the result with a paper portfolio that bought all $X$ shares at $p_d$. With $x=\sum_jx_j$ shares bought,
+\[
+  \mathrm{IS} = \underbrace{x(p_0 - p_d)}_{\text{delay}}
+  + \underbrace{\textstyle\sum_j x_j(p_j - p_0)}_{\text{execution}}
+  + \underbrace{(X - x)(p_T - p_d)}_{\text{opportunity}}
+  + \text{fees}.
+\]
+For a sale, reverse the price differences. Impact is already contained in the prices, so do not add it again.
+
+\begin{example}[The shares that were not bought]\label{ex:shortfall}
+  The decision price is $35.60$ for $1{,}000$ shares. The order arrives at $35.66$ and buys $800$ shares at an average of $35.70$. The price ends at $35.90$. Delay costs $800\cdot0.06=48$ dollars, execution $800\cdot0.04=32$ and the missed shares $200\cdot0.30=60$. The total is $140$ dollars, or $14$ cents per share. A report that looks only at the fills shows $4$ cents.
+\end{example}
+
+\paragraph{Effective spread, realized spread and markouts.}
+Let a trade of sign $d_t$ happen at price $p_t$ when the mid is $m_t$. The initiator pays $d_t(p_t-m_t)$ per share. Doubling expresses the cost as a full spread. Add and subtract a later mid $m_{t+h}$ to obtain
+\[
+  \underbrace{2d_t(p_t - m_t)}_{\text{effective spread}}
+  = \underbrace{2d_t(p_t - m_{t+h})}_{\text{realized spread}}
+  + \underbrace{2d_t(m_{t+h} - m_t)}_{\text{price impact}}.
+\]
+The provider earns half the realized spread, $d_t(p_t-m_{t+h})$ per share. This is the \textit{markout} at horizon $h$. In \cref{ex:walk} the effective spread is $2(35.676-35.66)$ dollars, or $3.2$ cents. If the mid is $35.68$ a little later, the impact is $4.0$ cents and the realized spread is $-0.8$ cents. The sellers have lost $0.4$ cents per share before fees. This answers the opening question.
+
+\practice Plot the average markout against the horizon $h$ for each kind of order, venue and counterparty (\cref{fig:lob-markout}). A curve that falls and stays down indicates informed flow. A curve that recovers indicates temporary pressure. The horizon matters. A strategy that holds for an hour should not be judged by its one-second markout. And a move after the trade does not prove that the trade caused it, since both may react to the same news.
+
+
+\subsection{Market impact}\label{sec:impact}
+Buying pushes the price up. By how much, and for how long? Three facts seem to contradict each other.
+
+\paragraph{Permanent impact should be linear.}
+Suppose a trade of signed size $x$ moves the price by $f(x)$ forever. If it makes no difference how an order is split, then $f(x+y)=f(x)+f(y)$, and a continuous $f$ is linear. Huberman and Stanzl \cite{HubermanStanzl2004} prove a stronger statement. If permanent impact does not vary over time, any other shape allows round trips with a positive expected profit.
+
+\paragraph{Measured impact is concave.}
+A large \textit{parent order} is executed in many small pieces. Across markets and periods, the average price move caused by a parent order of size $Q$ is close to the \textit{square-root law} \cite{Toth2011,BouchaudFarmerLillo2009}
+\begin{equation}\label{eq:sqrtlaw}
+  I(Q) \approx Y\,\sigma\sqrt{\frac{Q}{V}}, \qquad Y \text{ of order one},
+\end{equation}
+where $\sigma$ is daily volatility and $V$ daily volume. With $Y=1$ and $\sigma=2\%$, buying $1\%$ of the daily volume moves the price by $20$ basis points, and buying $4\%$ moves it by $40$. The duration of the order does not appear.
+
+\begin{example}[How large should a trade be?]\label{ex:capacity}
+  A signal predicts a move of $g$. While we buy $Q$ shares, the price follows \eqref{eq:sqrtlaw} in the quantity bought so far. The average share pays two thirds of the peak, since $\frac1Q\int_0^Q\sqrt{x}\dif x=\frac23\sqrt Q$. The expected profit
+  \[
+    Q\Big(g-\frac23Y\sigma\sqrt{Q/V}\Big)
+  \]
+  is largest when $Y\sigma\sqrt{Q/V}=g$. We should buy until the impact equals the predicted move, and impact then consumes two thirds of the gross gain. For $g=10$ basis points and $\sigma=2\%$ the best size is $0.25\%$ of daily volume. A signal twice as strong supports four times the size and eight times the profit. The cost of getting out is not included.
+\end{example}
+
+\paragraph{Order signs persist, returns do not.}
+Large orders are split, so buys follow buys. The autocorrelation of trade signs decays slowly, like $\ell^{-\gamma}$ with $0<\gamma<1$ over thousands of trades \cite{LilloFarmer2004}. If every buy raised the price by the same amount forever, returns would be as predictable as the signs. They are not. The effect of a single trade must decay. A \textit{propagator} model \cite{Bouchaud2004} writes the price after many trades as
+\[
+  p_t = \sum_{s<t} G(t-s)\,d_s v_s^\theta + \text{noise}, \qquad \theta < 1,
+\]
+where $v_s$ is the size of trade $s$. If $G(\ell)\sim\ell^{-\beta}$, order flow contributes $\ell^{2-\gamma-2\beta}$ to the variance of the price change over $\ell$ trades. Prices diffuse only if this is linear in $\ell$, which requires $\beta=(1-\gamma)/2$. The decay of impact offsets the persistence of order flow.
+
+The three facts fit together if they concern different objects. The linear law describes what remains after liquidity has recovered. The square root describes the move while a parent order is active. The propagator describes the path from one to the other. How much of the impact is permanent remains debated.
+
+\paragraph{Estimating impact.}
+Regress price changes over short intervals on signed volume. The slope is an estimate of Kyle's $\lambda$ (\cref{thm:kyle}). With daily data only, the ratio of $|r_t|$ to dollar volume is a rough substitute \cite{Amihud2002}. Hasbrouck \cite{Hasbrouck1991} fits a VAR to returns and trade signs. The total response of the price to an unexpected trade measures its information.
+
+Trades are only part of the order flow. Limit orders and cancellations move prices too. Let $b_n,a_n$ and $q^b_n,q^a_n$ be the prices and sizes at the touch after event $n$. The \textit{order flow imbalance} (OFI) of Cont, Kukanov and Stoikov \cite{CKS2014} sums the contributions
+\[
+  e_n = \ind_{b_n\geq b_{n-1}}q^b_n - \ind_{b_n\leq b_{n-1}}q^b_{n-1}
+      - \ind_{a_n\leq a_{n-1}}q^a_n + \ind_{a_n\geq a_{n-1}}q^a_{n-1}.
+\]
+At unchanged prices this is the change of the bid size minus the change of the ask size. If $100$ shares join the bid and $40$ leave the ask, the OFI is $140$. Over short intervals they find $\Delta m\approx\beta\cdot\mathrm{OFI}$, with a steeper slope when the book is thin. The relation is contemporaneous. A forecast must use the OFI of an interval that ends before the price change begins.
+
+
+\subsection{Execution algorithms}\label{sec:algos}
+We must buy $X$ shares today. Buying at once walks the book. Waiting exposes us to price moves. An execution algorithm cuts the parent order into small \textit{child orders} and chooses a schedule. \Cref{tab:schedules} lists the usual schedules and the problem that each one solves.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.09\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}>{\raggedright\arraybackslash}p{0.31\linewidth}>{\raggedright\arraybackslash}p{0.23\linewidth}@{}}
+    \toprule
+    Name & Rule & Optimal when & Weak point \\
+    \midrule
+    TWAP & equal pieces in equal times & cost is $k\int\nu^2\dif t$ and the mid is a martingale & easy to detect \\
+    VWAP & pieces in proportion to predicted volume & cost is $\sum_ix_i^2/V_i$ and volumes $V_i$ are known & volume forecasts fail on news days \\
+    POV & fixed share of observed volume & completion time does not matter & reacts to volume it creates \\
+    IS & minimize $\E[\text{cost}]+\frac\varrho2\Var(\text{cost})$ & impact is linear and prices are Brownian & needs estimates of impact and volatility \\
+    \bottomrule
+  \end{tabular}
+  \caption{Execution schedules. TWAP and VWAP stand for time- and volume-weighted average price, POV for percentage of volume and IS for implementation shortfall. \Cref{sec:liqMO} derives the TWAP and IS schedules.}
+  \label{tab:schedules}
+\end{table}
+
+\begin{example}[The Flash Crash, May 6, 2010]\label{ex:flashcrash}
+  According to the \href{https://www.sec.gov/news/studies/2010/marketevents-report.pdf}{CFTC--SEC staff report}, an algorithm had to sell $75{,}000$ E-mini S\&P~500 futures worth about $\$4.1$~billion. It targeted $9\%$ of the volume of the previous minute, with no limit on price or time. High-frequency traders bought at first and then passed contracts quickly among themselves. Volume rose, so the algorithm sold faster while real buyers were scarce. A contract that changes hands ten times adds ten units of volume and at most one lasting buyer. Volume is not liquidity.
+\end{example}
+
+\paragraph{When impact decays.}
+The schedules above treat impact as temporary. Suppose instead that the effect of a trade decays like $e^{-\rho t}$ and only expected cost matters. Obizhaeva and Wang \cite{ObizhaevaWang2013} find two blocks of size $X/(2+\rho T)$, one at the start and one at the end, and a constant rate in between. For a power law $t^{-\gamma}$ with $0<\gamma<1$ the rate is U-shaped, proportional to $[t(T-t)]^{-(1-\gamma)/2}$ \cite{GatheralSchiedSlynko2012}. Trades in the middle suffer from the impact of their neighbors on both sides. Trades at the ends have neighbors on one side only.
+
+\practice A schedule decides when to trade. A second layer decides how each child order is placed, passively first and aggressively when the slice falls behind (\cref{sec:liqLO}). A router then picks the venue. Regular sizes and times reveal the order, so practical algorithms add randomness, price limits and a cap on participation. The benchmark shapes behavior. A trader who is judged against VWAP can match it by trading in line with the market, even while the order itself moves the price.
+
+
+\subsection{Speed, strategies and backtests}\label{sec:hftstrat}
+Where do the profits of fast traders come from? How can we test a strategy before it trades?
+
+\paragraph{What does speed buy?}
+A resting quote is an option given to the market (\cref{ex:maketake}). When the futures price jumps, quotes on the related stocks are stale for a moment. The fastest trader takes them, or cancels them if they are its own. This is \textit{latency arbitrage}. Budish, Cramton and Shim \cite{Budish2015} argue that the race is a flaw of continuous trading. Two events never happen at the same instant, so the first message wins, however small its lead. Slow providers widen their spreads to pay for the losses. The authors propose frequent batch auctions, in which orders that arrive within a short interval compete on price.
+
+\paragraph{What does a market maker earn?}
+A market maker earns the spread and rebates and loses to price moves against its inventory. A simple count shows how thin the margin is.
+
+\begin{example}[Rebates and the break-even hit rate]\label{ex:rebate}
+  A round trip on one share gains one cent with probability $p$ and loses one cent otherwise. Let $c$ denote the other costs and $r$ the net exchange rebate over both legs, negative for a net fee. The expected profit $0.01(2p-1)-c+r$ is nonnegative when
+  \[
+    p \geq \frac{1}{2} + \frac{c - r}{0.02}.
+  \]
+  At $c=0.16$ cents, a net fee of $0.23$ cents requires $p\ge69.5\%$, and a rebate of $0.20$ cents requires only $p\ge48\%$ \cite[Ch.~12]{Aldridge}. The two numbers are not a fair comparison. Passive orders earn the rebate, but they also fill more often when the price moves against them.
+\end{example}
+
+\paragraph{Other strategies.}
+Relative-value traders use prices that must stay close. An ETF can be exchanged for its basket. A futures price follows its carry relation $F=Se^{(r-q)T}$ with dividend yield $q$. Three exchange rates must be consistent. Statistical pairs (\cref{ex:pairs}) have no such anchor. Event traders react to machine-readable news. In all of them the first mover takes most of the profit, and latency is a cost like any other.
+
+\paragraph{Backtesting passive orders.}
+A trade at our price does not mean that our order was filled. An honest simulation follows the queue. It records the size ahead when the order arrives, removes trades and cancellations ahead of it, and allows partial fills. It delays every order and every cancellation by a realistic latency and applies the fees of the day. Then compare the simulated fill rates and markouts with a small live test. A simulator that fills too easily adds good trades that never happened. One that cancels at once omits the bad ones.
+
+\paragraph{How soon does a record mean something?}
+Fast strategies reach significance quickly. If daily returns are independent, an observed annual Sharpe ratio of $6$ passes a one-sided $5\%$ test after about $19$ days. Detecting a true ratio of $6$ with $80\%$ power takes about $43$ days (\cref{sec:sharpe}). Count days and not trades. Many fills share the same inventory and the same price move.
+
+\practice Capacity limits the business before statistics does. The profit per share is a fraction of a cent, and depth at the touch bounds the number of shares. Operational risk is large. On August~1, 2012, a faulty deployment at Knight Capital sent millions of orders in $45$ minutes and cost the firm more than $\$460$~million, according to the \href{https://www.sec.gov/litigation/admin/2013/34-70694.pdf}{SEC's order}. Position limits, price collars, message caps and a kill switch belong in the first version of any system.
+
+\begin{recap}{hft}{Market microstructure}
+  \begin{itemize}
+    \item \textit{Liquidity.} A resting order saves the spread only if it fills, and it fills more easily when the price is about to move against it. Queue position has value when the tick is large.
+    \item \textit{Spreads.} They pay for processing, inventory and adverse selection. Glosten--Milgrom gives $a-b=\mu(V_H-V_L)$. Kyle gives $\lambda=\sqrt{\Sigma_0}/(2\sigma_u)$. Roll reads the spread from $\Cov(\Delta p_t,\Delta p_{t-1})=-s^2/4$.
+    \item \textit{Fair price.} The size-weighted mid is a proxy. The micro-price is the expected mid in the distant future, given the book.
+    \item \textit{Costs.} Effective spread equals realized spread plus impact. Implementation shortfall includes the shares that were not traded.
+    \item \textit{Impact.} It is close to $Y\sigma\sqrt{Q/V}$ for a parent order and decays afterwards. Trade until the impact equals the predicted move.
+    \item \textit{Backtests.} Model the queue, latency, fees and prices after each fill. Count days, not fills.
+  \end{itemize}
+\end{recap}
+
+\begin{review}
+  \qa{Why can a competitive risk-neutral dealer quote a positive spread?}
+     {A buy raises the conditional value and a sale lowers it. In \cref{ex:gm} the spread is $\mu(V_H-V_L)$.}
+  \qa{In Kyle's model, what happens when the volatility of noise volume doubles?}
+     {Depth, insider order and expected profit double. $\lambda$ halves. The posterior variance stays at $\Sigma_0/2$.}
+  \qa{The lag-one covariance of price changes is $-0.0004$ in squared dollars. What spread does Roll imply?}
+     {$2\sqrt{0.0004}=\$0.04$ (\cref{thm:roll}).}
+  \qa{A trade at the bid of $17.01$ follows a trade at $17.00$. Which sign?}
+     {The tick rule says buy. The quote rule and Lee--Ready say sell.}
+  \qa{Why is the size-weighted mid not a fair price?}
+     {It can fall when a seller cancels (\cref{sec:fairprice}). The micro-price is a martingale by construction.}
+  \qa{Why can an order at the touch miss a trade there?}
+     {Under time priority, orders ahead in the queue can absorb the entire trade.}
+  \qa{How can linear permanent impact coexist with the square-root law?}
+     {The first describes what remains after liquidity recovers. The second describes the move while the parent order trades.}
+  \qa{Order signs are predictable. Why are returns not?}
+     {The impact of each trade decays at the rate that offsets the persistence, $\beta=(1-\gamma)/2$.}
+  \qa{Your signal doubles in strength. How much more should you trade?}
+     {Four times as much under the square-root law (\cref{ex:capacity}).}
+  \qa{Does a rebate make passive execution profitable?}
+     {Not by itself. Adverse selection after fills can exceed the spread and the rebate.}
+\end{review}

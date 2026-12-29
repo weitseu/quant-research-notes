@@ -1,0 +1,652 @@
+\section{Time Series Analysis}\label{sec:ts}
+\indexresults{ts}
+Yesterday's return may tell us little about the sign of today's move, yet a large move yesterday often precedes another large move. How can the direction be hard to predict while the size remains predictable? The distinction between a conditional mean and a conditional variance is central to time series analysis.
+
+\Cref{sec:stationarity,sec:arma,sec:unitroot} ask what we can learn from a single ordered sample and how long a shock persists. \Cref{sec:vol,sec:rv} model and measure the size of moves. \Cref{sec:mts,sec:factor} examine how assets move together over time and across a portfolio.
+
+\paragraph{Conventions and references.}
+Write $p_t$ for a log price, $r_t=p_t-p_{t-1}$ for its return, $\cF_t$ for information available through $t$ and $T$ for sample length. The shock or \textit{innovation} $a_t$ is the part of a series that its past does not predict. It has mean zero and variance $\sigma_a^2$ unless stated otherwise. When its conditional variance $\sigma_t^2$ changes over time, $z_t=a_t/\sigma_t$ is the standardized shock. The lag operator $\sL$ shifts a series back one step, $\sL x_t=x_{t-1}$. We follow \cite{Tsay}.
+
+\begin{remark}[Stylized facts of asset returns]\label{rmk:stylized}
+  Five patterns recur in financial data \cite{Cont2001}. Treat them as observations to check in each sample.
+  \begin{enumerate}[label=(\roman*)]
+    \item Linear autocorrelation of daily returns is often small. At high frequencies, market microstructure can dominate (\cref{sec:hfdata}).
+    \item Absolute and squared returns often have persistent autocorrelation. This is \textit{volatility clustering}.
+    \item Daily returns have heavier tails than a normal law. The excess shrinks as the horizon grows.
+    \item Equity volatility often rises more after a loss than after a gain of equal size. Asymmetric volatility models capture this \textit{leverage effect}.
+    \item Log prices often behave like processes with a unit root. Their differences can be much more stable.
+  \end{enumerate}
+\end{remark}
+
+
+\subsection{Stationarity and autocorrelation}\label{sec:stationarity}
+With i.i.d.\ data we can reorder observations without changing their joint distribution. In a time series the order carries information. A weaker symmetry, \textit{strict stationarity}, requires only that the joint law of $(r_{t_1},\dots,r_{t_k})$ be unchanged when we shift all dates by the same amount, for every choice of dates. Many linear calculations need only first and second moments.
+
+\begin{definition}[Weak stationarity and ACF]\label{def:acf}
+  A process is \textit{weakly stationary} if $\E[r_t]=\mu$ is constant, $\Var(r_t)=\gamma_0<\infty$ and $\Cov(r_t,r_{t-\ell})=\gamma_\ell$ depends only on lag $\ell$. For $\gamma_0>0$ its \textit{autocorrelation function} (ACF) is
+  \[
+    \rho_\ell = \frac{\Cov(r_t, r_{t-\ell})}{\sqrt{\Var(r_t)\Var(r_{t-\ell})}} = \frac{\gamma_\ell}{\gamma_0}.
+  \]
+\end{definition}
+
+\begin{remark}[Why stationarity matters]
+  Stationarity gives us a fixed target. Learning it from a single path also requires a law of large numbers. For instance, draw one centered random variable $Z$ with variance one and set $r_t=Z$ for every $t$. The process is strictly stationary, yet every sample mean is $Z$. Ergodicity of a stationary process with finite mean ensures convergence of time averages to the population mean. A CLT generally requires additional conditions on moments and dependence.
+\end{remark}
+
+\begin{definition}[White noise]\label{def:wn}
+  A series $\{a_t\}$ is \textit{weak white noise} if $\E[a_t] = 0$, $\Var(a_t) = \sigma_a^2 < \infty$, and $\Cov(a_t, a_s) = 0$ for $t \neq s$. It is \textit{strict white noise} if, in addition, the $a_t$ are i.i.d.
+\end{definition}
+
+White noise rules out linear predictability from past values. A stronger condition, $\E[a_t\mid\cF_{t-1}]=0$, makes $a_t$ a \textit{martingale difference} and rules out any predictable conditional mean. The conditional variance can still change.
+
+\begin{example}[Uncorrelated but dependent: ARCH(1)]\label{ex:uncdep}
+  Take the stationary solution of $a_t=\sigma_t z_t$ with independent standard normal $z_t$, $\sigma_t^2=\alpha_0+\alpha_1a_{t-1}^2$, $\alpha_0>0$ and $0<\alpha_1<1$. Given past shocks,
+  \[
+    \E[a_t\mid\cF_{t-1}]=0,\qquad
+    \E[a_t^2\mid\cF_{t-1}]=\alpha_0+\alpha_1a_{t-1}^2.
+  \]
+  The first identity gives $\E[a_ta_{t-\ell}]=0$ for every $\ell>0$ by conditioning. The second shows dependence. This is weak white noise with predictable volatility, the pattern in the opening question (\cref{sec:vol}).
+\end{example}
+
+\paragraph{Sample ACF and portmanteau tests.}
+From observations $r_1,\dots,r_T$ with mean $\bar{r}$, the \textit{sample ACF} is
+\[
+  \hat{\rho}_\ell=\frac{\sum_{t=\ell+1}^T(r_t-\bar r)(r_{t-\ell}-\bar r)}{\sum_{t=1}^T(r_t-\bar r)^2},\qquad 0\le \ell<T.
+\]
+\begin{itemize}
+  \item \textit{One lag.} For strict white noise at fixed $\ell\ge1$, $\hat\rho_\ell$ is approximately $\cN(0,1/T)$. The bands $\pm1.96/\sqrt T$ are pointwise. Inspecting many lags increases the chance of a crossing.
+  \item \textit{Beyond an MA cutoff.} For an MA($q$) with independent innovations and $\ell>q$, Bartlett's large-sample formula gives $\Var(\hat\rho_\ell)\approx(1+2\sum_{i=1}^{q}\rho_i^2)/T$.
+  \item \textit{Several lags.} To check $H_0:\rho_1=\dots=\rho_m=0$, the Ljung--Box statistic combines the first $m$ squared correlations,
+  \[
+    Q(m) = T(T+2)\sum_{\ell=1}^m \frac{\hat{\rho}_\ell^2}{T-\ell}.
+  \]
+  Under i.i.d.\ noise the reference law is asymptotically $\chi^2_m$ for fixed $m$. For residuals from a fitted ARMA($p,q$), $\chi^2_{m-p-q}$ is a common approximation when $m>p+q$. A rejection signals remaining dependence at the tested lags.
+\end{itemize}
+The bands and the $\chi^2$ law assume independent noise. Volatility clustering makes the sample autocorrelations more variable, so on returns these tools reject too often (\cref{ex:pyarima}).
+
+\begin{remark}[Spurious autocorrelation from trading]
+  Even if the efficient price follows a random walk, bid--ask bounce can induce negative lag-one autocorrelation in trade-price returns (\cref{thm:roll}, \cite{Roll1984}). Nonsynchronous trading can induce positive autocorrelation in an index of illiquid stocks \cite{LoMacKinlay1990}. Repeating the calculation with midquotes helps distinguish the first effect from predictability of the underlying price.
+\end{remark}
+
+\paragraph{Linear series and Wold decomposition.}
+How long does a shock matter? Trace its contribution to today's return through a weighted sum of past shocks.
+
+\begin{definition}[Linear time series]\label{def:linear}
+  A time series $\{r_t\}$ is \textit{linear} if it admits the representation
+  \[
+    r_t = \mu + \sum_{i=0}^\infty \psi_i a_{t-i} = \mu + \psi(\sL)a_t, \qquad \psi_0 = 1,
+  \]
+  where $\{a_t\}$ is strict white noise with positive variance, $\sum_{i\ge0}\psi_i^2<\infty$ and $\psi(\sL)=\sum_{i\ge0}\psi_i\sL^i$.
+\end{definition}
+
+The coefficient $\psi_i$ is the \textit{impulse response} after $i$ periods. Only shared shocks contribute to covariance, giving $\gamma_\ell=\sigma_a^2\sum_{i\ge0}\psi_i\psi_{i+\ell}$ for $\ell\ge0$. By Cauchy--Schwarz, the square-summable tail forces $\rho_\ell\to0$.
+
+\textit{Wold's decomposition} explains the reach of this representation. Remove any component that the distant past predicts perfectly. Every weakly stationary process then has such an expansion, with weak white noise given by the one-step linear prediction errors. Independent shocks, as in \cref{def:linear}, are an extra assumption.
+
+
+\subsection{ARMA models}\label{sec:arma}
+An infinite list of impulse responses is hard to estimate. A short recursion can generate the entire list. An autoregression (AR) reuses past observations, a moving average (MA) reuses past shocks, and ARMA combines the two.
+
+\begin{definition}[ARMA($p,q$) model]\label{def:arma}
+  A process $\{r_t\}$ follows an \textit{autoregressive moving-average} model ARMA($p,q$) if
+  \[
+    r_t = \phi_0 + \sum_{i=1}^p \phi_i r_{t-i} + a_t - \sum_{i=1}^q \te_i a_{t-i},
+    \qquad\text{i.e.}\qquad
+    \phi(\sL)r_t = \phi_0 + \te(\sL)a_t,
+  \]
+  where $\{a_t\}$ is white noise of positive variance and $\phi(x)=1-\sum_{i=1}^p\phi_i x^i$, $\te(x)=1-\sum_{i=1}^q\te_i x^i$ have no common factor. Setting $q=0$ gives AR($p$). Setting $p=0$ gives MA($q$).
+\end{definition}
+
+\begin{remark}[MA sign convention]
+  Following \cite{Tsay}, we subtract $\te_i a_{t-i}$. Software such as \texttt{statsmodels} adds the MA terms. A reported coefficient of $+0.6$ there means $\te_i=-0.6$ here.
+\end{remark}
+
+Two questions involve the roots of these polynomials.
+
+\textit{Can we write the current return in terms of current and past shocks?} Iterating $r_t=\phi_1r_{t-1}+a_t$ gives $r_t=\sum_{i\ge0}\phi_1^ia_{t-i}$ when $|\phi_1|<1$. For $|\phi_1|>1$ the stationary solution is $-\sum_{i\ge1}\phi_1^{-i}a_{t+i}$, which uses \emph{future} shocks. A forecaster cannot use it, so we require a \textit{causal} solution throughout.
+
+\textit{Can we recover the current shock from current and past returns?} In an MA(1), $(\te_1,\sigma_a^2)$ and $(1/\te_1,\te_1^2\sigma_a^2)$ give the same autocovariances, so the data cannot tell them apart. Iterating $a_t=r_t-\phi_0+\te_1a_{t-1}$ converges only when $|\te_1|<1$. We choose this \textit{invertible} version.
+
+\begin{theorem}[Causality and invertibility of ARMA($p,q$)]\label{thm:armaroots}
+  \leavevmode
+  \begin{enumerate}[label=(\roman*)]
+    \item A \textit{causal}, weakly stationary solution exists exactly when all zeros of $\phi(x)$ lie strictly outside the unit circle. Then $r_t=\mu+\psi(\sL)a_t$ with $\psi(\sL)=\te(\sL)/\phi(\sL)$ and $\mu=\phi_0/(1-\phi_1-\dots-\phi_p)$.
+    \item This solution is \textit{invertible} exactly when all zeros of $\te(x)$ lie strictly outside the unit circle. Then $a_t=\pi(\sL)(r_t-\mu)$ with $\pi(\sL)=\phi(\sL)/\te(\sL)$.
+  \end{enumerate}
+  The coefficients of $\psi$ and $\pi$ decay exponentially. Every finite MA is stationary, and every AR is invertible.
+\end{theorem}
+\begin{proof}[Proof sketch]
+  Factor $\phi(x)=\prod_i(1-\omega_i x)$. A factor has the causal inverse $\sum_{j\ge0}\omega_i^j\sL^j$ with square-summable coefficients exactly when $|\omega_i|<1$. No pole cancels, so the ratio $\te/\phi$ has a convergent causal expansion precisely under the stated AR root condition. Interchanging the polynomials gives the inverse filter.
+\end{proof}
+
+Equating coefficients of $\sL^j$ in $\phi(\sL)\psi(\sL) = \te(\sL)$ gives $\psi_0 = 1$ and $\psi_j = \sum_{i=1}^{\min(j,p)}\phi_i\psi_{j-i} - \te_j$ ($j\geq 1$, with $\te_j = 0$ for $j>q$). Multiplying the centered model by $r_{t-\ell}-\mu$ and taking expectations yields the \textit{Yule--Walker equations} for lags beyond $q$,
+\[
+  \gamma_\ell = \phi_1\gamma_{\ell-1} + \dots + \phi_p\gamma_{\ell-p}, \qquad \ell > q.
+\]
+
+\paragraph{Autoregressive and moving-average dynamics.}
+The lowest orders already show the main patterns, which are geometric decay, oscillation and cutoff.
+
+\begin{example}[AR(1) and AR(2)]\label{ex:ar1}
+  A causal AR(1) process $r_t=\phi_0+\phi_1r_{t-1}+a_t$ is stationary for $|\phi_1|<1$. Then $\mu=\phi_0/(1-\phi_1)$, $\gamma_0=\sigma_a^2/(1-\phi_1^2)$ and $\rho_\ell=\phi_1^\ell$ for $\ell\ge0$. A negative $\phi_1$ makes the ACF alternate in sign.
+
+  In a stationary AR(2) the ACF solves $\rho_\ell=\phi_1\rho_{\ell-1}+\phi_2\rho_{\ell-2}$ for $\ell\ge2$ with $\rho_0=1$ and $\rho_1=\phi_1/(1-\phi_2)$. Distinct real characteristic roots give two geometric terms. Complex conjugate roots ($\phi_1^2+4\phi_2<0$) give damped oscillations of period $2\pi/\vartheta$, where $\cos\vartheta=\phi_1/(2\sqrt{-\phi_2})$.
+\end{example}
+
+\begin{remark}[Mean reversion, half-life, and the Ornstein--Uhlenbeck process]\label{rmk:halflife}
+  In a stationary AR(1) with $0<\phi_1<1$ and martingale difference shocks, $\E[r_{t+\ell}-\mu\mid\cF_t]=\phi_1^\ell(r_t-\mu)$. The expected deviation halves after
+  \[
+    \ell_{1/2} = \frac{\ln(1/2)}{\ln\phi_1}\;\text{periods}.
+  \]
+  For example, $\phi_1=0.9$ gives $6.58$ periods. Sampling a stationary Ornstein--Uhlenbeck (OU) process $\dif X_t=\kappa(\mu-X_t)\dif t+\sigma\dif W_t$ with $\kappa>0$ at spacing $\Delta t$ gives a Gaussian AR(1),
+  \[
+    X_{t+\Delta t} = \mu + e^{-\kappa\Delta t}(X_t - \mu) + a_{t+\Delta t},
+    \qquad
+    \Var(a_{t+\Delta t}) = \frac{\sigma^2}{2\kappa}\big(1 - e^{-2\kappa\Delta t}\big),
+  \]
+  where the innovations are independent normals with mean zero. Thus $\phi_1=e^{-\kappa\Delta t}$ and the half-life in calendar time is $\ln2/\kappa$. A negative fitted coefficient rules out this scalar OU interpretation (\cref{ex:pairs}).
+\end{remark}
+
+In an MA($q$), the mean is $\phi_0$, $\psi_j=-\te_j$ for $1\le j\le q$ and $\psi_j=0$ thereafter. Observations separated by more than $q$ periods share no shocks, so the ACF \textit{cuts off} at $q$. For MA(1), $\gamma_0=(1+\te_1^2)\sigma_a^2$ and $\rho_1=-\te_1/(1+\te_1^2)$, whose magnitude never exceeds $1/2$.
+
+\paragraph{Forecasting.}
+Under squared-error loss the optimal forecast from time $h$ is $\E[r_{h+\ell}\mid\cF_h]$. Suppose we have a causal, invertible ARMA with its full past available and martingale difference shocks. In the MA expansion, keep known shocks and replace future shocks by zero. The omitted terms make up the forecast error,
+\[
+  \hat r_h(\ell)=\mu+\sum_{i=0}^\infty\psi_{\ell+i}a_{h-i},\qquad
+  e_h(\ell)=\sum_{i=0}^{\ell-1}\psi_i a_{h+\ell-i}.
+\]
+Thus $e_h(1)=a_{h+1}$ and $\Var(e_h(\ell))=\sigma_a^2\sum_{i=0}^{\ell-1}\psi_i^2\to\gamma_0$. An MA($q$) forecast reaches $\mu$ once $\ell>q$. A stationary AR forecast usually approaches $\mu$ gradually. In practice, recurse through the fitted equation using forecast values for future returns. With only weak white noise, the displayed rule is the best \emph{linear} predictor based on the return history.
+
+\paragraph{Box--Jenkins model building.}
+Use the correlation patterns to propose models, then check whether the fitted model has left predictable variation in the residuals.
+\begin{enumerate}[label=(\roman*)]
+  \item \textit{Identification.} The partial autocorrelation (PACF) at lag $\ell$ measures the correlation remaining after removing intermediate lags. Estimate it by the last coefficient of an AR($\ell$) regression. The population PACF cuts off after $p$ for AR($p$), while the ACF cuts off after $q$ for MA($q$) (\cref{tab:acf_pacf,fig:tsacfpacf}). For mixed models compare candidates on the same sample using information criteria. Under a conditional Gaussian likelihood, up to common terms and scaling,
+  \[
+    \mathrm{AIC} = \ln(\tilde{\sigma}^2) + \frac{2g}{T},
+    \qquad
+    \mathrm{BIC} = \ln(\tilde{\sigma}^2) + \frac{g\ln T}{T},
+  \]
+  where $g$ counts fitted parameters and $\tilde\sigma^2$ is the fitted innovation variance. Lower is better. BIC penalizes more strongly for $T\ge8$ and can consistently select the true order among a fixed set of regular candidates. AIC targets predictive fit.
+  \item \textit{Estimation.} For an AR($p$) with intercept, conditional OLS uses $T-p$ rows and $p+1$ coefficients, leaving $T-2p-1$ residual degrees of freedom. With MA terms, fit the unobserved shocks recursively or evaluate a Gaussian likelihood by Kalman filtering.
+  \item \textit{Diagnostics.} Check for residual autocorrelation and dependence in squared residuals. Compare forecasts on data strictly later than the training period. A large Ljung--Box $p$-value alone cannot establish that the model forecasts well.
+\end{enumerate}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \begin{tabular}{lll}
+    \toprule
+    Process & ACF & PACF \\
+    \midrule
+    AR($p$)     & Tails off           & Cuts off after lag $p$ \\
+    MA($q$)     & Cuts off after lag $q$ & Tails off \\
+    ARMA($p,q$) & Tails off after lag $q$ & Tails off after lag $p$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{Signature ACF and PACF patterns for stationary, invertible ARMA models.}
+  \label{tab:acf_pacf}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{pic/ts-acf-pacf.pdf}
+  \caption{Read each column vertically. The AR(1) retains autocorrelation over many lags, yet conditioning on yesterday removes all earlier linear information. The MA(1) has the reverse pattern. Both functions decay gradually in the mixed model.}
+  \label{fig:tsacfpacf}
+\end{figure}
+
+\begin{remark}[Low $R^2$ is normal for return prediction]
+  A small predictive $R^2$ can be large relative to the \emph{squared Sharpe ratio per period}. In the frictionless mean--variance calculation of \cite{CampbellThompson2008}, the conditional mean is known and the conditional variance is constant. For risk aversion $A$, using the predictor raises expected portfolio excess return from $\SR^2/A$ to $(\SR^2+R^2)/[A(1-R^2)]$. For $\SR=0.10$ and $R^2=0.005$, that is an increase of about $51\%$ before trading costs and estimation error.
+
+  Across stocks, the \textit{information coefficient} $\mathrm{IC}$ is the correlation of forecasts with subsequent returns. The \textit{information ratio} $\mathrm{IR}$ is active return divided by tracking error. The rule $\mathrm{IR}\approx\mathrm{IC}\sqrt{B}$ of \cite{Grinold1989} relates them through the number $B$ of independent bets per year. A weak forecast can support a good strategy if it is applied to many independent bets. Correlated bets count for less than their number.
+\end{remark}
+
+
+\subsection{Unit roots and nonstationarity}\label{sec:unitroot}
+What changes at the AR(1) boundary $\phi_1=1$? A shock that once decayed now persists at every future horizon. A random walk gives a simple benchmark for log prices.
+
+\paragraph{Random walks and variance ratios.}
+A \textit{random walk with drift} satisfies $p_t=\mu+p_{t-1}+a_t$ with i.i.d.\ shocks. Iterating gives $\hat p_h(\ell)=p_h+\ell\mu$ and forecast error $\sum_{j=1}^\ell a_{h+j}$. Independent errors accumulate, so
+\[
+  \Var\big(e_h(\ell)\big) = \ell\sigma_a^2 \longrightarrow \infty.
+\]
+This explains the square-root-of-time rule for volatility, $\sigma_{\rm ann}=\sqrt{252}\,\sigma_{\rm daily}$ for $252$ daily increments of common variance and zero autocovariances. The intercept of the random walk is the mean change in level. In an MA it is the mean level, and in a stationary ARMA the mean level is $\phi_0/(1-\sum_i\phi_i)$.
+
+\begin{remark}[Variance ratio test]\label{rmk:vr}
+  For weakly stationary returns with positive variance, the sum $r_t(q)=r_t+\dots+r_{t-q+1}$ includes $q-\ell$ pairs at each lag $\ell$. Counting each covariance twice gives the \textit{variance ratio} \cite{LoMacKinlay1988},
+  \begin{equation}\label{eq:vr}
+    \mathrm{VR}(q) = \frac{\Var(r_t(q))}{q\Var(r_t)} = 1 + 2\sum_{\ell=1}^{q-1}\!\left(1 - \frac{\ell}{q}\right)\rho_\ell.
+  \end{equation}
+  A random walk implies $\mathrm{VR}(q)=1$. Values above or below one indicate positive or negative weighted autocorrelation. A value of one at a single horizon can also arise by cancellation. This same correction rescales the Sharpe ratio in \cref{sec:sharpe}.
+\end{remark}
+
+\paragraph{Differencing and ARIMA.}
+A series $y_t$ is \textit{ARIMA($p,1,q$)} if its first difference $\Delta y_t = y_t - y_{t-1}$ is a stationary, invertible ARMA($p,q$) process. In finance, log prices are modeled as unit-root ($I(1)$) processes so that log returns $\Delta p_t$ are stationary ($I(0)$). Differencing once too often introduces a unit root in the MA polynomial. For example, differencing white noise produces an MA(1) with $\te_1 = 1$ and $\rho_1 = -\frac{1}{2}$.
+
+\paragraph{Testing for a unit root.}
+For AR($p$), a unit root at $1$ means $\sum_{i=1}^p\phi_i=1$. Subtract $x_{t-1}$ from both sides to obtain the augmented Dickey--Fuller (ADF) regression \cite{DickeyFuller1979},
+\[
+  \Delta x_t=c_t+\delta x_{t-1}+\sum_{i=1}^{p-1}b_i\Delta x_{t-i}+a_t,
+  \qquad \delta=\sum_{i=1}^p\phi_i-1.
+\]
+Test $H_0:\delta=0$ against $\delta<0$ with the other roots stable. The lagged level is nonstationary under the null, so $\hat\delta/\widehat{\SE}(\hat\delta)$ has a nonstandard limiting law. Approximate $5\%$ critical values are $-1.95$ with no deterministic term, $-2.86$ with an intercept, and $-3.41$ with an intercept and trend. Choose $c_t$ before looking at the statistic.
+
+\begin{remark}[Power of unit-root tests and spurious regression]\label{rmk:spurious}
+  A slow mean reversion such as $\phi_1=0.98$ can be hard to distinguish from a unit root. Compare ADF with the KPSS test \cite{KPSS1992} on the same series. KPSS takes stationarity around the chosen deterministic terms as its null. If neither test rejects, the sample is too short to decide.
+
+  Regressing one independent random walk on another can yield a large $R^2$ and apparently significant slopes because persistent residuals invalidate conventional standard errors \cite{GrangerNewbold1974}. Differencing removes a stochastic trend. For series that share a trend, check whether differencing alone discards a stable long-run relation (\cref{sec:mts}).
+\end{remark}
+
+\begin{remark}[Regime changes]
+  A shift in the mean or trend can resemble persistence. Compare estimates across windows, use a break test such as Chow's test for a prespecified date or a CUSUM diagnostic, or model recurring regimes explicitly with a Markov switching model \cite{Hamilton1989}.
+\end{remark}
+
+\Needspace{12\baselineskip}
+\begin{example}[Univariate ARIMA diagnostics in Python]\label{ex:pyarima}
+  We can check the tests against a model where we know the answer. Generate two log prices with a shared random walk and a stationary spread. The common shock follows a GARCH(1,1) (\cref{sec:vol}). Keep these series for \cref{ex:pygarch,ex:pycoint}.
+\begin{lstlisting}
+import numpy as np
+import pandas as pd
+
+rng = np.random.default_rng(42)
+n = 1200
+a = np.zeros(n)
+v = 0.0001
+spread = np.zeros(n)
+for t in range(1, n):
+    v = 0.000002 + 0.08 * a[t-1]**2 + 0.90 * v
+    a[t] = np.sqrt(v) * rng.normal()
+    spread[t] = 0.7 * spread[t-1] + 0.01 * rng.normal()
+
+p2 = pd.Series(np.log(100) + a.cumsum())
+p1 = p2 + spread
+p = np.exp(p2)
+R = pd.DataFrame({"r1": p1.diff(), "r2": p2.diff()}).dropna()
+\end{lstlisting}
+  Apply ADF and KPSS to the log price of the second asset and then to its returns. The tests have opposite nulls. The AR order search provides a benchmark for a separate ARMA(1,1) fit. This example uses \texttt{statsmodels} 0.15.
+\begin{lstlisting}
+from statsmodels.tsa.stattools import adfuller, kpss
+from statsmodels.stats.diagnostic import acorr_ljungbox
+from statsmodels.graphics.tsaplots import plot_acf, plot_pacf
+from statsmodels.tsa.ar_model import ar_select_order
+from statsmodels.tsa.arima.model import ARIMA
+
+logp = np.log(p)
+r = logp.diff().dropna()
+
+for series in (logp, r):
+    for test in (adfuller, kpss):
+        out = test(series, regression="c", result_object=True)
+        print(test.__name__, out.statistic, out.pvalue)
+print(acorr_ljungbox(r, lags=[5, 10, 20]))
+plot_acf(r, lags=20)
+plot_pacf(r, lags=20)
+
+sel = ar_select_order(r, maxlag=10, ic="bic")
+print(sel.ar_lags)
+res = ARIMA(r, order=(1, 0, 1)).fit()
+print(acorr_ljungbox(res.resid, lags=[10], model_df=2))
+print(res.forecast(steps=5))
+\end{lstlisting}
+  For this seed, ADF gives $p\approx0.86$ for the log price and $p<0.001$ for returns. \href{https://www.statsmodels.org/stable/generated/statsmodels.tsa.stattools.kpss.html}{KPSS} rejects level stationarity for the log price and does not reject it for returns. Its lookup table stops at $0.01$ and $0.10$, so read these reported values as $p<0.01$ and $p>0.10$.
+
+  The Ljung--Box test sets a trap. It rejects at $5$, $10$ and $20$ lags with $p=0.003$, $0.009$ and $0.022$, yet the simulated returns are uncorrelated by construction. The calibration assumes i.i.d.\ noise, and these returns have clustered volatility. After a GARCH fit the standardized residuals pass (\cref{ex:pygarch}).
+\end{example}
+
+
+\subsection{Volatility modeling}\label{sec:vol}
+If yesterday's return has little power to predict today's direction, what can yesterday's squared shock tell us? Separate the forecast of the return from the forecast of its squared error,
+\[
+  r_t = \mu_t + a_t, \qquad \mu_t = \E[r_t\mid\cF_{t-1}], \qquad \sigma_t^2 = \Var(a_t\mid\cF_{t-1}).
+\]
+After fitting a mean equation, often a constant or a low-order ARMA, look for dependence in the squared residuals. Engle's ARCH test \cite{Engle1982} regresses them on a constant and $m$ of their lags. Under the usual i.i.d.\ null with finite fourth moment, the LM statistic $TR^2$ is asymptotically $\chi^2_m$. Evidence of dependence motivates a joint model for the mean and variance.
+
+\paragraph{ARCH and GARCH.}
+Engle's \textit{ARCH($m$)} model sets $a_t=\sigma_tz_t$ with i.i.d.\ standardized shocks independent of the past and $\sigma_t^2=\alpha_0+\sum_{i=1}^m\alpha_i a_{t-i}^2$, where $\alpha_0>0$ and $\alpha_i\ge0$. The variance surprise $u_t=a_t^2-\sigma_t^2=\sigma_t^2(z_t^2-1)$ has conditional mean zero. Hence $a_t^2$ follows an autoregression with heteroskedastic errors.
+
+Even with Gaussian innovations, the unconditional return distribution can have heavy tails. In a stationary ARCH(1) with $0<\alpha_1<1$, the variance is $\alpha_0/(1-\alpha_1)$. If $3\alpha_1^2<1$, the kurtosis is $3(1-\alpha_1^2)/(1-3\alpha_1^2)>3$.
+
+ARCH has several weaknesses \cite[Ch.~3]{Tsay}. It uses squared shocks, so it treats gains and losses alike. A finite fourth moment restricts the coefficients, as in $3\alpha_1^2<1$. The model describes volatility clustering without explaining it, and it overpredicts volatility after a large isolated shock. It also needs many lags to match the persistence of volatility. Bollerslev \cite{Bollerslev1986} removed the last weakness by adding past conditional variances.
+
+\begin{definition}[GARCH($m,s$) model]\label{def:garch}
+  The innovation $a_t = r_t - \mu_t$ follows \textit{GARCH($m,s$)} if
+  \[
+    a_t = \sigma_tz_t,
+    \qquad
+    \sigma_t^2 = \alpha_0 + \sum_{i=1}^m \alpha_i a_{t-i}^2 + \sum_{j=1}^s \beta_j\sigma_{t-j}^2,
+  \]
+  where $\{z_t\}$ is i.i.d.\ with mean $0$ and variance $1$, $\alpha_0 > 0$, $\alpha_i,\beta_j \geq 0$, and $\sum_i\alpha_i + \sum_j\beta_j < 1$ ensures a finite unconditional variance $\bar{\sigma}^2 = \alpha_0/(1 - \sum_i\alpha_i - \sum_j\beta_j)$.
+\end{definition}
+
+Substituting $\sigma_{t-j}^2=a_{t-j}^2-u_{t-j}$ gives a recursion for the squared shocks,
+\[
+  a_t^2 = \alpha_0 + \sum_{i=1}^{\max\{m,s\}}(\alpha_i + \beta_i)a_{t-i}^2 + u_t - \sum_{j=1}^s \beta_ju_{t-j},
+\]
+where missing coefficients are zero. With finite fourth moments this has the second-order structure of an ARMA($\max\{m,s\},s$), possibly of lower order after cancellation.
+
+\begin{example}[GARCH(1,1): forecasting, persistence, and tails]\label{ex:garch11}
+  With $\bar{\sigma}^2=\alpha_0/(1-\alpha_1-\beta_1)$ the variance recursion becomes
+  \[
+    \sigma_t^2 = (1 - \alpha_1 - \beta_1)\bar{\sigma}^2 + \alpha_1 a_{t-1}^2 + \beta_1\sigma_{t-1}^2.
+  \]
+  The forecast is a weighted average of the long-run variance, the last squared shock and the last forecast. The coefficient $\alpha_1$ controls the response to news. The sum $p=\alpha_1+\beta_1$ controls persistence. To see this, write $\sigma_h^2(\ell)=\E[a_{h+\ell}^2\mid\cF_h]$ and replace each unknown future squared shock by its forecast. For $\ell\ge1$,
+  \[
+    \sigma_h^2(\ell) = \bar{\sigma}^2 + p^{\ell-1}\big(\sigma_h^2(1) - \bar{\sigma}^2\big).
+  \]
+  For $0<p<1$ the gap to the long-run variance halves in $\ln(1/2)/\ln p$ periods, about $34$ days at $p=0.98$. The variance of the sum of the next $\ell$ shocks is $\sum_{i=1}^\ell\sigma_h^2(i)$. Its average per period falls with the horizon after a volatile day and rises after a calm one. This matches the term structure of implied volatility, which often slopes down in a crisis and up in quiet markets.
+
+  With Gaussian shocks the fourth moment is finite exactly when $p^2+2\alpha_1^2<1$. The kurtosis is then $3(1-p^2)/(1-p^2-2\alpha_1^2)$. Changing volatility alone produces heavy tails.
+\end{example}
+
+\paragraph{Estimation, checking, and forecast evaluation.}
+The conditional Gaussian log-likelihood is $-\tfrac12\sum_t(\ln\sigma_t^2+a_t^2/\sigma_t^2)$ up to a constant. Standardized Student-$t$ shocks allow thicker tails \cite[p.~121]{Tsay}. If the conditional mean and variance are correct and regularity conditions hold, Gaussian quasi-MLE can remain consistent under non-normality. Use robust standard errors (\cref{sec:estimation}).
+
+Inspect standardized residuals $a_t/\sigma_t$ and their squares for remaining dependence. For out-of-sample comparison, let $v>0$ be a variance forecast and $x>0$ a realized proxy, such as intraday realized variance (\cref{sec:rv}). A single squared return can be very noisy. When the proxy is conditionally unbiased, two losses preserve expected forecast rankings \cite{Patton2011},
+\[
+  L_{\rm MSE}(x,v)=(x-v)^2,\qquad
+  L_{\rm QLIKE}(x,v)=x/v-\ln(x/v)-1.
+\]
+
+\begin{remark}[IGARCH and RiskMetrics EWMA]\label{rmk:ewma}
+  At the boundary $\alpha_1+\beta_1=1$ the forecast no longer reverts. It follows $\sigma_h^2(\ell)=\sigma_h^2(1)+(\ell-1)\alpha_0$. Setting $\alpha_0=0$ gives the RiskMetrics EWMA filter \cite[\S 7.2]{Tsay},
+  \[
+    \sigma_t^2 = \lambda\sigma_{t-1}^2 + (1-\lambda)a_{t-1}^2 = (1-\lambda)\sum_{i=1}^\infty \lambda^{i-1}a_{t-i}^2 \qquad (\lambda = 0.94\text{ daily}),
+  \]
+  with flat multi-step forecasts. The weights on old squared observations decay, yet a change in the current forecast persists across future horizons.
+\end{remark}
+
+\paragraph{Asymmetric volatility models and news impact curves.}
+A $3\%$ loss and a $3\%$ gain have identical squared values. Standard GARCH therefore gives them the same effect. Two common extensions allow different responses (\cref{fig:garchnic}).
+
+\begin{remark}[GJR-GARCH and EGARCH]\label{rmk:asymgarch}
+  Both models add a coefficient $\gamma_1$ for the sign of the last shock. We state the (1,1) versions.
+  \begin{itemize}
+    \item \textit{GJR-GARCH} \cite{GJR1993} sets
+    \[
+      \sigma_t^2 = \alpha_0 + (\alpha_1 + \gamma_1\ind_{a_{t-1}<0})\,a_{t-1}^2 + \beta_1\sigma_{t-1}^2.
+    \]
+    A gain receives weight $\alpha_1$ and a loss $\alpha_1+\gamma_1$. For symmetric shocks the persistence is $\alpha_1+\gamma_1/2+\beta_1$.
+    \item \textit{EGARCH} \cite{Nelson1991} models the log variance, so no positivity constraint is needed,
+    \[
+      \ln\sigma_t^2 = \alpha_0 + \alpha_1\big(|z_{t-1}|-\E|z_{t-1}|\big) + \gamma_1z_{t-1} + \beta_1\ln\sigma_{t-1}^2.
+    \]
+    Here $\alpha_1$ measures the effect of size and $\gamma_1$ the effect of sign. Persistence is $\beta_1$.
+  \end{itemize}
+  The leverage effect corresponds to $\gamma_1>0$ in GJR and to $\gamma_1<0$ in EGARCH.
+
+  A \textit{news impact curve} plots tomorrow's variance against today's shock with today's variance held fixed. GARCH gives a symmetric parabola. GJR allows a different curvature on either side of zero. EGARCH gives an exponential on each side.
+\end{remark}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{pic/garch-nic.pdf}
+  \caption{In the simulated GARCH(1,1) path on the left, the $\pm2\sigma_t$ envelope widens after large moves and contracts slowly ($\alpha_1=0.08$, $\beta_1=0.89$). On the right, compare shocks of equal magnitude and opposite sign at a fixed lagged variance of one.}
+  \label{fig:garchnic}
+\end{figure}
+
+Other variables can also enter the variance equation, such as a squared lagged return of another asset. Check that the variance stays positive over the intended range. In the monthly S\&P~500 example of \cite[Ch.~3]{Tsay}, a lagged squared IBM return receives a negative coefficient, which does not guarantee this.
+
+\begin{example}[GARCH volatility modeling in Python]\label{ex:pygarch}
+  In the \texttt{arch} library, \texttt{p} counts lagged squared shocks, \texttt{q} lagged variances and \texttt{o} asymmetry terms. As in \cref{ex:pyarima}, \texttt{p} outside the function call denotes a price series.
+\begin{lstlisting}
+import numpy as np
+from arch import arch_model
+from statsmodels.stats.diagnostic import acorr_ljungbox
+
+r = 100 * np.log(p).diff().dropna()          # percent returns
+res = arch_model(r, mean="Constant", vol="GARCH", p=1, q=1, dist="t").fit(disp="off")
+a1, b1 = res.params["alpha[1]"], res.params["beta[1]"]
+persistence = a1 + b1
+if 0 < persistence < 1:
+    print(np.log(0.5) / np.log(persistence))
+
+gjr    = arch_model(r, p=1, o=1, q=1, dist="t").fit(disp="off")
+egarch = arch_model(r, vol="EGARCH", p=1, o=1, q=1).fit(disp="off")
+
+z = res.std_resid.dropna()                   # standardized residuals
+print(acorr_ljungbox(z, lags=[10]))
+print(acorr_ljungbox(z**2, lags=[10]))
+print(res.forecast(horizon=10).variance.iloc[-1])
+\end{lstlisting}
+  The generating persistence is $0.08+0.90=0.98$, so the true half-life is about $34$ periods. This sample gives about $76$. Near one, a small error in persistence becomes a large error in the half-life. The standardized residuals and their squares pass the Ljung--Box test ($p=0.15$ and $0.91$).
+\end{example}
+
+\practice GARCH(1,1) with Student shocks is the standard baseline for daily volatility. The forecasts feed volatility targeting, risk limits and position sizes. An estimated persistence very close to one often signals a shift in the long-run level within the sample, so refit on a rolling window. The model cannot foresee scheduled events such as earnings, and it learns of a jump only after it has happened. Option-implied volatility contains such information.
+
+
+\subsection{Realized variance}\label{sec:rv}
+A GARCH model infers today's variance from daily returns. With intraday prices we can measure it. On a day with $n$ intraday log returns, \textit{realized variance} is $\mathrm{RV}_t=\sum_{i=1}^n r_{t,i}^2$. For a continuous It\^o log price observed without noise it converges in probability to $\int_{t-1}^t\sigma_s^2\dif s$ as the mesh tends to zero (\cref{rmk:rvgbm}). With jumps, the limit also includes the squared jump sizes.
+
+\paragraph{Why can more observations make the estimate worse?}
+Suppose observed log prices are $p_i=p_i^*+\eta_i$, where $p^*$ is the efficient log price. The noise $\eta_i$ comes from the bid--ask spread, the tick grid and similar effects. Take it i.i.d.\ with mean zero and variance $\omega^2$, independent of $p^*$. Each observed return contains $\eta_i-\eta_{i-1}$, of variance $2\omega^2$. Conditioning on the efficient path gives the exact identity
+\begin{equation}\label{eq:rvbias}
+  \E[\mathrm{RV}^{\rm obs}_t\mid p^*]=\mathrm{RV}_t^*+2n\omega^2.
+\end{equation}
+The first term settles down as $n$ grows. The second grows linearly. A \textit{volatility signature plot} shows average realized variance against the sampling interval. The bias appears as a rise at the shortest intervals.
+
+\begin{example}[How often should we sample?]\label{ex:rvsampling}
+  Sparse sampling is noisy, and dense sampling is biased. Let the daily variance be $\sigma^2$, spread evenly over the day. By \eqref{eq:rvbias} the bias is $2n\omega^2$. Without noise the variance of RV is $2\sigma^4/n$. Ignoring the effect of noise on the variance, the mean squared error $4n^2\omega^4+2\sigma^4/n$ is smallest at
+  \[
+    n^*=\Big(\frac{\sigma^4}{4\omega^4}\Big)^{1/3},
+  \]
+  as in \cite{ZMA2005}. Take a stock with daily volatility $1\%$ and noise $\omega=3$ basis points. Then $n^*\approx68$, one return every six minutes in a session of $6.5$ hours. The bias is about $12\%$ of the true variance and the standard deviation about $17\%$. Counting the effect of noise on the variance raises the latter to about $19\%$. The common five-minute rule is a compromise of this kind. With $\omega=1$ basis point the best interval drops to $80$ seconds.
+\end{example}
+
+\paragraph{Forecasting with realized variance.}
+Traders who act daily, weekly and monthly react to volatility at different speeds. Corsi's \textit{HAR-RV} model \cite{Corsi2009} turns this idea into a linear regression,
+\[
+  \mathrm{RV}_{t+1} = \beta_0 + \beta_d\mathrm{RV}_t + \beta_w\frac{1}{5}\sum_{i=0}^4\mathrm{RV}_{t-i} + \beta_m\frac{1}{22}\sum_{i=0}^{21}\mathrm{RV}_{t-i} + a_{t+1}.
+\]
+Three averages imitate the slow decay of the ACF of volatility. A related version uses log realized variance.
+
+\practice Look at the signature plot before choosing an interval. Two-scale estimators \cite{ZMA2005} and realized kernels \cite{BNHLS2008} use all the data and correct for noise. An intraday sum misses the overnight move, so add the squared overnight return or rescale before comparing it with a daily or option-implied variance. Implied variance minus expected realized variance over the same horizon estimates the variance risk premium. Errors in the forecast enter it one for one.
+
+
+\subsection{Multivariate time series}\label{sec:mts}
+Do futures returns lead cash returns? Can two wandering log prices have a stable spread? The first question concerns lagged dependence in a stationary vector. The second concerns a stationary combination of nonstationary levels.
+
+\paragraph{Cross-correlations.}
+For a weakly stationary $k$-vector $r_t$ with mean $\mu$, let $D$ contain its positive standard deviations on the diagonal. Define the lag-$\ell$ covariance and correlation matrices by
+\[
+  \Gamma_\ell=\E[(r_t-\mu)(r_{t-\ell}-\mu)^\top],\qquad \rho_\ell=D^{-1}\Gamma_\ell D^{-1}.
+\]
+Since $\Gamma_{-\ell}=\Gamma_\ell^\top$, order matters. For $\ell>0$, entry $(i,j)$ relates today's $i$ to an earlier $j$. With sample covariances computed using divisor $T$ at every lag, the multivariate portmanteau statistic is
+\[
+  Q_k(m) = T^2\sum_{\ell=1}^m \frac{1}{T-\ell}\tr\!\big(\hat{\Gamma}_\ell^\top\hat{\Gamma}_0^{-1}\hat{\Gamma}_\ell\hat{\Gamma}_0^{-1}\big)
+\]
+with approximate reference law $\chi^2_{k^2m}$ under i.i.d.\ vector noise with nonsingular covariance. For fitted VAR($p$) residuals a common adjustment is $\chi^2_{k^2(m-p)}$ for $m>p$.
+
+\paragraph{Vector autoregressions.}
+In a vector autoregression each series depends on the past of all the others.
+
+\begin{definition}[VAR($p$) model]\label{def:var}
+  The vector series $\{r_t\}$ follows a \textit{vector autoregression} of order $p$, VAR($p$), if
+  \[
+    r_t = \phi_0 + \Phi_1 r_{t-1} + \dots + \Phi_p r_{t-p} + a_t,
+    \qquad\text{i.e.}\qquad
+    \Phi(\sL)r_t = \phi_0 + a_t,
+  \]
+  where $\phi_0\in\bR^k$, each $\Phi_j$ is $k\times k$, $\Phi(\sL) = I - \sum_{j=1}^p \Phi_j\sL^j$, and $\{a_t\}$ is serially uncorrelated with mean $\mathbf{0}$ and covariance $\Sigma$.
+\end{definition}
+
+A causal, stationary VAR has all zeros of $\det\Phi(x)$ outside the unit circle, equivalently all companion-matrix eigenvalues inside. Its mean is $\mu=\Phi(1)^{-1}\phi_0$. This is the matrix counterpart of \cref{thm:armaroots}.
+
+With independent Gaussian innovations and identical regressors in every equation, equation-by-equation OLS gives the conditional MLE. For lag order $\ell$ and residual covariance MLE $\tilde\Sigma_\ell$, compare $\ln\det\tilde\Sigma_\ell$ plus $2k^2\ell/T$ for AIC or $k^2\ell\ln T/T$ for BIC, dropping common terms. Models with moving-average terms are harder to identify and less common.
+
+\begin{remark}[Granger causality and orthogonalized impulse responses]
+  In this VAR, $r_{jt}$ adds no one-step linear predictive information for $r_{it}$ given the other histories if the $(i,j)$ entries of all $\Phi_\ell$ are zero. A Wald or $F$ test of these restrictions tests \textit{Granger noncausality}. A rejection alone gives no structural explanation.
+
+  The causal expansion is $r_t=\mu+\sum_{i\ge0}\Psi_i a_{t-i}$, where $\Phi(\sL)\Psi(\sL)=I$. To isolate uncorrelated shocks, factor $\Sigma=C\Lambda C^\top$ with $C$ unit lower triangular and $\Lambda$ diagonal positive. Then $b_t=C^{-1}a_t$ has covariance $\Lambda$ and the responses to unit shocks are $\Psi_i C$. Use $\Psi_i C\Lambda^{1/2}$ for one-standard-deviation shocks. The first shock can affect every variable immediately, the last only its own variable. A different ordering can change these responses.
+\end{remark}
+
+\paragraph{Cointegration and error correction.}
+Two prices can share a common trend even when neither has a stable mean. A vector $x_t$ of $k$ integrated series is \textit{cointegrated} if it admits $m>0$ linearly independent stationary combinations $\beta^\top x_t$, where $\beta$ is $k\times m$ and $m<k$. This leaves $k-m$ common stochastic trends (\cref{fig:coint}). A model in differences alone can miss the information in the lagged stationary combinations.
+
+For a VAR($p$) in levels, suppressing deterministic terms, the \textit{vector error correction model} (VECM) is
+\[
+  \Delta x_t = \alpha\beta^\top x_{t-1} + \sum_{i=1}^{p-1}\Phi_i^*\Delta x_{t-i} + a_t,
+  \qquad
+  \alpha\beta^\top = -\Phi(1),\quad \Phi_j^* = -\sum_{i=j+1}^p \Phi_i.
+\]
+The columns of $\beta$ describe equilibrium relations. The adjustment matrix $\alpha$ describes how each series responds to past deviations. The rank of $\Pi=\alpha\beta^\top$ is the cointegration rank.
+
+Two approaches address different questions.
+\begin{enumerate}[label=(\roman*)]
+  \item \textit{Engle--Granger} \cite{EngleGranger1987}. Regress one level on an intercept and the others, then test the residuals for a unit root. Estimating the relation changes the null law. For two series and an intercept the asymptotic $5\%$ cutoff is about $-3.34$. The method estimates a single relation, and normalization can matter in finite samples. Under standard cointegration assumptions the slope error is $O_p(T^{-1})$.
+  \item \textit{Johansen} \cite{Johansen1991}. Fit a Gaussian VECM and use trace tests of successive rank hypotheses. This treats the variables jointly and can detect multiple stationary relations.
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{pic/cointegration.pdf}
+  \caption{The left pair shares a simulated random walk. Subtracting the two log prices removes the trend and leaves a stationary AR(1) spread. On the right, independent walks give $R^2=0.76$ in this sample, yet their fitted residual has no stable equilibrium.}
+  \label{fig:coint}
+\end{figure}
+
+\begin{example}[Pairs trading]\label{ex:pairs}
+  Two log prices driven by the same risk factors can share a stochastic trend. Suppose the spread $w_t=p_{1t}-b\,p_{2t}$ is stationary with mean $\mu_w$. The cointegrating vector is $\beta=(1,-b)^\top$, and a VECM without lagged differences reads
+  \[
+    \begin{pmatrix}\Delta p_{1t}\\ \Delta p_{2t}\end{pmatrix}
+    = \begin{pmatrix}\alpha_1\\ \alpha_2\end{pmatrix}(w_{t-1} - \mu_w)
+    + \begin{pmatrix}a_{1t}\\ a_{2t}\end{pmatrix}.
+  \]
+  Subtract $b$ times the second row from the first and add back yesterday's spread. Then
+  \[
+    w_t-\mu_w=(1+\alpha_1-b\alpha_2)(w_{t-1}-\mu_w)+a_{1t}-b\,a_{2t}.
+  \]
+  The spread is an AR(1) with coefficient $1+\beta^\top\alpha$, stable when $|1+\alpha_1-b\alpha_2|<1$. Only one price needs to adjust. For instance, $\alpha_1=-0.12$ and $\alpha_2=0$ give a coefficient of $0.88$ and a half-life of about $5.4$ periods, as in \cref{fig:coint}. Adjustment in the right direction is not enough if the response overshoots.
+  \begin{enumerate}[label=(\roman*)]
+    \item \textit{Formation.} Estimate $b$ by OLS on a training window and test for cointegration. The first PC gives a symmetric line fit (\cref{sec:pca}), but the usual Engle--Granger calibration assumes OLS.
+    \item \textit{Speed.} Fit an AR(1) to $w_t$. If its coefficient lies in $(0,1)$, compare the half-life (\cref{rmk:halflife}) with trading frequency and holding costs. Short samples make reversion look faster than it is.
+    \item \textit{Signal.} Standardize the spread with the mean and standard deviation known at the time. For $b>0$, one simple rule shorts a dollar of stock 1 and buys $b$ dollars of stock 2 when the score exceeds $2$, and exits near zero. For small moves the profit is the fall of the log spread.
+  \end{enumerate}
+  Spreads, commissions, borrow costs and delay must fit inside the expected reversion. The main risk is a structural break, such as a merger or a change of business, after which the spread does not return. A stop on time or on loss limits the damage. Testing many pairs also finds some that look cointegrated by chance.
+\end{example}
+
+\begin{example}[Cointegration, pairs trading, and VAR in Python]\label{ex:pycoint}
+  Let \texttt{p1} and \texttt{p2} be aligned log price series and \texttt{R} a return data frame with columns \texttt{r1} and \texttt{r2}. This is an in-sample diagnostic. A backtest would fit the relation on past data and apply it to later observations.
+\begin{lstlisting}
+import numpy as np
+import pandas as pd
+import statsmodels.api as sm
+from statsmodels.tsa.stattools import coint
+from statsmodels.tsa.vector_ar.vecm import coint_johansen
+from statsmodels.tsa.api import VAR
+
+stat, pval, crit = coint(p1, p2)                # Engle-Granger (H0: none)
+b = sm.OLS(p1, sm.add_constant(p2)).fit().params.iloc[1]
+w = p1 - b * p2                                 # spread
+phi = sm.OLS(w.values[1:], sm.add_constant(w.values[:-1])).fit().params[1]
+if 0 < phi < 1:
+    print(np.log(0.5) / np.log(phi))
+z = (w - w.rolling(60).mean()) / w.rolling(60).std()
+
+jo = coint_johansen(pd.concat([p1, p2], axis=1), det_order=0, k_ar_diff=1)
+print(jo.trace_stat, jo.trace_stat_crit_vals[:, 1])  # 5% thresholds
+res = VAR(R).fit(maxlags=10, ic="bic")
+if res.k_ar > 0:
+    print(res.test_causality("r1", ["r2"], kind="f").summary())
+    res.irf(10).plot(orth=True)
+\end{lstlisting}
+  With the data in \cref{ex:pyarima}, the trace statistics are about $200.8$ and $0.39$ against critical values of $15.49$ and $3.84$. Rejecting rank zero and retaining rank one recovers the single stationary spread. Its estimated AR coefficient is about $0.66$, compared with the generating value $0.70$. If a complex-casting warning appears, inspect \texttt{jo.eig}. Both eigenvalues have zero imaginary part in this example.
+\end{example}
+
+
+\subsection{Factor models}\label{sec:factor}
+Why impose factors on a covariance matrix? For $500$ equities the matrix has $125{,}250$ distinct entries, and its sample estimate is singular with $500$ or fewer observations. Suppose ten factors account for the common movements and the remaining risks are uncorrelated across stocks. Then we need $5{,}000$ loadings, $55$ factor covariances and $500$ specific variances, in all $5{,}555$ numbers. The same decomposition splits a portfolio's risk and return into common and specific parts.
+
+For $k$ assets over $t = 1,\dots,T$, the $m$-factor model writes
+\[
+  r_{it} = \alpha_i + \beta_{i1}f_{1t} + \dots + \beta_{im}f_{mt} + \varepsilon_{it},
+  \qquad i = 1,\dots,k,
+\]
+where $f_t=(f_{1t},\dots,f_{mt})^\top$ has covariance $\Sigma_f$ and $\beta=[\beta_{ij}]$ contains the exposures. Assume the specific returns $\varepsilon_t$ are centered and uncorrelated with the factors and with each other across assets. Their covariance is $D=\diag(\sigma_1^2,\dots,\sigma_k^2)$. The cross terms vanish, leaving
+\[
+  \Cov(r_t) = \beta\Sigma_f\beta^\top + D.
+\]
+For weights $w$, the common risk depends only on the portfolio exposures $\beta^\top w$. The specific variance is $\sum_i w_i^2\sigma_i^2$. With equal weights and bounded specific variances it shrinks like $1/k$, while the common risk does not diversify. \Cref{tab:factors} lists the usual families. They differ in what is observed, the factors, the exposures or neither.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.25}
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.21\linewidth}>{\raggedright\arraybackslash}p{0.20\linewidth}>{\raggedright\arraybackslash}p{0.19\linewidth}>{\raggedright\arraybackslash}p{0.27\linewidth}@{}}
+    \toprule
+    Family & Factors $f_t$ & Loadings $\beta$ & Estimation \\
+    \midrule
+    Macroeconomic & observed series & estimated & time-series OLS per asset \\
+    Fundamental (BARRA) & estimated & observed traits & cross-sectional WLS per period \\
+    Fundamental (Fama--French) & portfolio returns & estimated & time-series OLS per asset \\
+    Statistical & latent & latent & PCA or MLE on $\Sigma_r$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{Taxonomy of multi-factor return models.}
+  \label{tab:factors}
+\end{table}
+
+\paragraph{Macroeconomic factor models.}
+Observed factors may include market returns, inflation surprises and changes in credit spreads. Stack all observations in $R=G\xi^\top+E$ with $R\in\bR^{T\times k}$, $G=[\mathbf1\;\;F]$ and $\xi=[\alpha\;\;\beta]$. Regressing each return series on the same factors gives
+\[
+  \hat\xi^\top=(G^\top G)^{-1}G^\top R,\quad
+  \hat E=R-G\hat\xi^\top,\quad
+  \hat\sigma_i^2=\frac{(\hat E^\top\hat E)_{ii}}{T-m-1}.
+\]
+
+\begin{remark}[Economic meaning of alpha]
+  When assets and traded factors are expressed as excess returns, an exact pricing model predicts zero intercepts. The Gibbons--Ross--Shanken test evaluates this joint restriction under classical Gaussian assumptions \cite{GRS1989}. A positive fitted intercept can also reflect an omitted factor (\cref{sec:ols}).
+\end{remark}
+
+\paragraph{Fundamental factor models.}
+Firm characteristics can enter in two ways. They serve as exposures, or they sort stocks into portfolios whose returns serve as factors.
+\begin{enumerate}[label=(\roman*)]
+  \item \textit{BARRA.} Firm attributes such as size, value and industry membership specify the exposures. For simplicity hold a full-rank $\beta$ fixed and remove the intercept from returns, $\tilde r_t=r_t-\alpha$. Estimate factor returns by cross-sectional OLS, then use the residuals to estimate a positive diagonal matrix $\hat D$ of specific variances. Weighted least squares gives
+  \[
+    \hat f_t=(\beta^\top\hat D^{-1}\beta)^{-1}\beta^\top\hat D^{-1}\tilde r_t.
+  \]
+  The weight matrix multiplying $\tilde r_t$ is a left inverse of $\beta$. Each row defines a \textit{factor-mimicking portfolio} with unit exposure to its factor and zero exposure to the others.
+  \item \textit{Fama--French.} Here we observe factor returns and estimate exposures. The original equity factors are the market excess return, size (SMB) and value (HML) \cite{FamaFrench1993}. Carhart added momentum (UMD) \cite{Carhart1997}. The five-factor model adds profitability (RMW) and investment (CMA) \cite{FamaFrench2015}.
+\end{enumerate}
+
+\begin{remark}[Fama--MacBeth regressions]\label{rmk:fm}
+  Does a lagged characteristic or beta predict the cross-section of returns? Let $c_{i,t-1}$ collect such variables. Fit $r_{it}=g_{0t}+g_t^\top c_{i,t-1}+\varepsilon_{it}$ across stocks in each period and average the slopes, $\bar g=T^{-1}\sum_t\hat g_t$ \cite{FamaMacBeth1973}. If the slopes are uncorrelated over time, the standard error of each average is their time-series standard deviation divided by $\sqrt T$. Shared shocks within a date do no harm, because each date contributes one number. For serial dependence use a HAC estimate (\cref{sec:olsfail}). Betas estimated in a first step add measurement error (\cref{rmk:eiv}).
+\end{remark}
+
+\paragraph{Statistical factor models.}
+When both $f_t$ and $\beta$ are latent, center the factors and set $\Cov(f_t)=I_m$. With uncorrelated specific risks orthogonal to the factors, $\Sigma_r=\beta\beta^\top+D$. The variance explained by the factors, or \textit{communality}, is $c_i^2=\sum_j\beta_{ij}^2$, so $\Var(r_{it})=c_i^2+\sigma_i^2$. For any orthogonal $Q$, replacing $(\beta,f_t)$ by $(\beta Q,Q^\top f_t)$ leaves the model unchanged. Two common approaches estimate the loadings.
+\begin{enumerate}[label=(\roman*)]
+  \item \textit{Principal components.} Use $\hat\beta=[\sqrt{\hat\lambda_1}\hat e_1,\dots,\sqrt{\hat\lambda_m}\hat e_m]$ from \cref{sec:pca}. Set $\hat\sigma_i^2=\hat\Sigma_{r,ii}-\sum_j\hat\beta_{ij}^2$.
+  \item \textit{Maximum likelihood.} Under joint normality, estimate $\beta$ and $D$ by maximizing the Gaussian likelihood. Requiring $\beta^\top D^{-1}\beta$ to be diagonal helps fix the rotation. A likelihood ratio test can then assess whether $m$ factors suffice.
+\end{enumerate}
+When $k$ is large relative to $T$, regularize the sample covariance first (\cref{rmk:rmt}).
+
+\practice Equity desks use such models to attribute risk, set hedges and limit exposures. Researchers test signals on specific returns, so that a bet on one stock is not a disguised bet on the market or a sector. In stress, factor correlations rise, and specific returns become correlated when many funds unwind the same positions. A PCA of the residuals can reveal a missing factor.
+
+\begin{recap}{ts}{Time series analysis}
+  \begin{itemize}[leftmargin=*]
+    \item \textit{Dependence.} Weak stationarity fixes the mean and lag covariances. Zero autocorrelation can coexist with predictable variance. The usual ACF bands and the Ljung--Box law assume independent noise.
+    \item \textit{ARMA.} AR roots outside the unit circle give causal stationarity. MA roots outside give invertibility. Look for an AR cutoff in the PACF and an MA cutoff in the ACF.
+    \item \textit{Persistence.} In an AR(1) with $0<\phi<1$, the half-life is $\ln(1/2)/\ln\phi$. Random-walk shocks persist indefinitely. The variance ratio measures departures from linear variance scaling.
+    \item \textit{Volatility.} In GARCH(1,1), $\alpha_1+\beta_1<1$ gives finite long-run variance $\alpha_0/(1-\alpha_1-\beta_1)$. GJR and EGARCH allow asymmetry. Price noise of variance $\omega^2$ adds $2n\omega^2$ to realized variance from $n$ returns.
+    \item \textit{Several assets.} VAR models describe lagged responses. A VECM adds long-run equilibrium errors for cointegrated levels. A factor model decomposes covariance into common risk $\beta\Sigma_f\beta^\top$ and specific risk $D$.
+  \end{itemize}
+\end{recap}
+
+\begin{review}
+  \qa{What are the ACF and PACF of an AR(1) with $\phi=0.5$?}
+     {The ACF is $0.5^\ell$. The PACF is $0.5$ at lag one and vanishes thereafter.}
+  \qa{Can independent random walks give a high regression $R^2$?}
+     {Yes. Persistent residuals can make unrelated series appear linked and invalidate conventional slope tests.}
+  \qa{How can uncorrelated returns be dependent?}
+     {In ARCH, the conditional mean can be zero while the conditional variance responds to past squared shocks.}
+  \qa{A Ljung--Box test rejects on daily returns. Are the returns linearly predictable?}
+     {Not necessarily. The $\chi^2$ law assumes independent noise. Volatility clustering alone can cause the rejection.}
+  \qa{How long does a GARCH variance shock last at daily persistence $0.98$?}
+     {Its forecast effect halves in $\ln(0.5)/\ln(0.98)\approx34$ trading days.}
+  \qa{Why not compute realized variance from every trade?}
+     {Each return carries noise of variance $2\omega^2$, so the bias $2n\omega^2$ grows with the number of returns.}
+  \qa{What makes a linear combination of two integrated prices stable?}
+     {Cointegration gives a stationary spread. A high correlation between daily returns alone cannot establish that property.}
+  \qa{What could cause negative lag-one autocorrelation in tick returns?}
+     {Bid--ask bounce. Repeat the calculation with midquotes to check this explanation.}
+  \qa{When does the $\sqrt{252}$ volatility rule fail for stationary daily returns?}
+     {When $\mathrm{VR}(252)\ne1$. Positive and negative autocorrelations can partly or fully offset each other.}
+\end{review}

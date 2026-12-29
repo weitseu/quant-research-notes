@@ -1,0 +1,425 @@
+\section{Stochastic Calculus}\label{sec:stoch}
+\indexresults{stoch}
+An option price depends on the volatility of the stock and not on its expected return. Two facts about Brownian motion explain why. Squared price changes accumulate at a steady rate, so curvature matters even for a continuously rebalanced hedge. A change of probability measure shifts the drift and leaves the accumulated squares alone. In short, quadratic variation belongs to the path and drift belongs to the measure.
+
+\Cref{sec:bm,sec:itoint,sec:itolemma,sec:gbm} develop the calculus from discrete increments and trading gains. \Cref{sec:girsanov,sec:rnm,sec:hedging} use it to price and replicate claims in a frictionless market.
+
+\paragraph{Conventions and references.}
+On a probability space $(\Omega,\cF,\Prob)$, a \textit{filtration} $(\cF_t)_{0\le t\le T}$ is an increasing family of $\sigma$-algebras. Think of $\cF_t$ as the information available by time $t$. A process $X$ is \textit{adapted} if $X(t)$ is $\cF_t$-measurable for each $t$. A trader choosing a position at time $t$ may use that information, including the current price. We follow \cite[Chs.~3--5]{Shreve} and \cite{Gamarnik2013}.
+
+
+\subsection{Brownian motion and quadratic variation}\label{sec:bm}
+Suppose we observe a price four times as often. How much smaller should each move be if the variance over a day is to stay the same? For independent increments of equal variance, each new increment must have one quarter of the variance and half the standard deviation. This square-root scaling is the starting point for Brownian motion.
+
+\begin{definition}[Brownian motion]\label{def:BM}
+  A \textit{standard Brownian motion} (or \textit{Wiener process}) $W$ relative to $(\cF_t)$ is adapted, starts at $W(0)=0$, and has continuous paths almost surely. For $0\le s<t$,
+  \[
+    W(t)-W(s)\sim\cN(0,t-s),\qquad W(t)-W(s)\ \text{is independent of }\cF_s.
+  \]
+\end{definition}
+
+The \textit{natural filtration} $\cF_t^W=\sigma(W(u):0\le u\le t)$ records the history of $W$. Increments over disjoint intervals are independent. The levels share their past, so for $s\le t$,
+\[
+  \E[W(s)W(t)] = \E[W(s)^2]+\E[W(s)(W(t)-W(s))]=s+0.
+\]
+Thus $\Cov(W(s),W(t))=\min(s,t)$. We will also use $\E[W(t)^4]=3t^2$, from the fourth moment of a standard normal.
+
+\paragraph{From a random walk to a continuous path.}
+Let $M_k=X_1+\cdots+X_k$ for independent fair coin tosses $X_i=\pm1$. Take $n$ steps per unit time, each of size $1/\sqrt n$. The rescaled walk $W^{(n)}(t)=M_{\lfloor nt\rfloor}/\sqrt n$ has variance $\lfloor nt\rfloor/n$. At each fixed $t>0$, the central limit theorem (\cref{thm:CLT}) gives convergence in distribution to $\cN(0,t)$. Donsker's invariance principle gives a stronger conclusion. The linearly interpolated paths converge in distribution to Brownian motion on $[0,T]$ \cite[\S 2.4]{KaratzasShreve}.
+
+\begin{definition}[Quadratic variation]\label{def:qv}
+  On a deterministic partition $\pi=\{0=t_0<\cdots<t_n=T\}$, write $\Delta X_j=X(t_{j+1})-X(t_j)$, $\Delta t_j=t_{j+1}-t_j$ and $\|\pi\|=\max_j\Delta t_j$. For the continuous processes considered here, \textit{quadratic variation} and \textit{cross variation} are the limits in probability
+  \[
+    [X,X](T)=\lim_{\|\pi\|\to0}\sum_j(\Delta X_j)^2,\qquad
+    [X,Y](T)=\lim_{\|\pi\|\to0}\sum_j\Delta X_j\,\Delta Y_j.
+  \]
+\end{definition}
+
+A continuously differentiable path $f$ has zero quadratic variation. Indeed, with $M=\max_{[0,T]}|f'|$ the mean value theorem gives $\sum_j(\Delta f_j)^2\le M^2\sum_j(\Delta t_j)^2\le M^2T\|\pi\|$. Brownian increments have size of order $\sqrt{\Delta t_j}$, so their squares accumulate on the scale of elapsed time.
+
+\begin{theorem}[Quadratic variation of Brownian motion]\label{thm:qvW}
+  For $T>0$, $\sum_j(\Delta W_j)^2\to [W,W](T)=T$ in mean square. Convergence also holds almost surely along any fixed sequence of partitions with $\sum_n\|\pi_n\|<\infty$, including dyadic grids. Brownian paths have infinite total variation almost surely.
+\end{theorem}
+
+\begin{proof}
+  Write $Q_\pi=\sum_j(\Delta W_j)^2$. For a single step of length $h$, $\Delta W=\sqrt h\,Z$ with $Z\sim\cN(0,1)$. Thus $\E[(\Delta W)^2]=h$ and $\Var((\Delta W)^2)=h^2(3-1)=2h^2$. Independence gives
+  \[
+    \E[Q_\pi]=T,\qquad \E[(Q_\pi-T)^2]=2\sum_j(\Delta t_j)^2\le 2T\|\pi\|\longrightarrow0.
+  \]
+  For summable meshes, Chebyshev's inequality makes the probabilities of errors exceeding any fixed $\varepsilon>0$ summable. The Borel--Cantelli lemma gives almost sure convergence. Along dyadic grids, $Q_\pi\to T>0$ and continuity gives $\max_j|\Delta W_j|\to0$. Since $\sum_j|\Delta W_j|\ge Q_\pi/\max_j|\Delta W_j|$, the sums of absolute increments diverge.
+\end{proof}
+
+\begin{remark}[What changes with sampling frequency?]\label{rmk:absqv}
+  For $n$ equal steps, $Q_n$ has mean $T$ and standard deviation $T\sqrt{2/n}$. The sum $F_n=\sum_j|\Delta W_j|$ has mean $\sqrt{2nT/\pi}$ and variance $(1-2/\pi)T$, since $\E|Z|=\sqrt{2/\pi}$. Quadrupling $n$ halves the uncertainty in $Q_n$ and doubles the expected absolute variation (\cref{fig:bmqv}).
+\end{remark}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{pic/bm-qv.pdf}
+  \caption{One simulated path on $[0,1]$ sampled at several resolutions. The coarse grid on the left misses many reversals. On the right, the sum of absolute moves grows while the sum of squares settles near one. Dotted lines show $\E[F_n]$ and $\E[Q_n]$.}
+  \label{fig:bmqv}
+\end{figure}
+
+\paragraph{Reading the differential notation.}
+For every $h>0$, the ratio $(\Delta W)^2/h$ has the same random law as $Z^2$. The shorthand $(\dif W)^2=\dif t$ describes the limit of the \emph{sum} of squared increments. Similarly, $(\dif t)^2=\dif t\dif W=0$ records $[t,t]=[t,W]=0$. For the mixed term, $|\sum_j\Delta t_j\,\Delta W_j|\le T\max_j|\Delta W_j|$.
+
+
+\subsection{The It\^o integral}\label{sec:itoint}
+A trader chooses $H_j$ shares at $t_j$ and holds them until $t_{j+1}$. The gain $H_j\Delta S_j$ depends on a position known at the start and a price change revealed at the end. Brownian paths are almost surely nowhere differentiable and have infinite total variation \cite{Gamarnik2013}, so ordinary Riemann--Stieltjes integration cannot handle general trading strategies. The It\^o integral preserves this timing as we pass to continuous trading. We first construct it for the Brownian component of the gain.
+
+\begin{definition}[It\^o integral]\label{def:itoint}
+  For a \textit{simple predictable process} $H(t)=H_j$ on $(t_j,t_{j+1}]$, with $H_j$ square-integrable and $\cF_{t_j}$-measurable, define
+  \[
+    I(T)=\int_0^T H(t)\dif W(t)=\sum_{j=0}^{n-1}H_j\big(W(t_{j+1})-W(t_j)\big).
+  \]
+  For a predictable $H$ with $\E\int_0^T H(t)^2\dif t<\infty$, choose simple predictable $H^{(n)}$ such that $\E\int_0^T |H^{(n)}-H|^2\dif t\to0$. The \textit{It\^o integral} of $H$ is the mean-square limit of their integrals.
+\end{definition}
+
+Predictability formalizes the information constraint. The predictable $\sigma$-algebra is generated by left-continuous adapted processes. For a mean-square continuous adapted process, such as $H=W$, the left-endpoint choices $H_j=H(t_j)$ give the required approximation. For a general integrand, point values on a grid can be misleading. For example, $\ind_{\mathbb Q}(t)$ vanishes almost everywhere. Its integral is zero, yet on rational grids in $[0,1]$ its left sums give $W(1)$.
+
+\begin{theorem}[Properties of the It\^o integral]\label{thm:itoprop}
+  Under the assumptions of \cref{def:itoint}, let $I(t)=\int_0^t H(u)\dif W(u)$.
+  \begin{enumerate}[label=(\roman*)]
+    \item \textup{(Martingale)} $I$ is a continuous square-integrable martingale, so $\E[I(t)\mid\cF_s]=I(s)$ for $s\le t$ and $\E[I(T)]=0$.
+    \item \textup{(It\^o isometry)} $\Var(I(T))=\E[I(T)^2]=\E\int_0^T H(t)^2\dif t$.
+    \item \textup{(Quadratic variation)} $[I,I](T)=\int_0^T H(t)^2\dif t$ almost surely.
+    \item \textup{(Wiener integral)} For deterministic $H$, $I(T)\sim\cN\!\left(0,\int_0^T H(t)^2\dif t\right)$.
+  \end{enumerate}
+\end{theorem}
+\begin{proof}[Proof sketch]
+  For a simple process, $\E[H_j\Delta W_j\mid\cF_{t_j}]=0$ by independence. This gives the martingale property and makes the cross terms in the second moment vanish upon conditioning at the later time. Hence
+  \[
+    \E\!\left[\left(\sum_jH_j\Delta W_j\right)^2\right]
+    =\sum_j\E[H_j^2]\,\Delta t_j=\E\int_0^T H(t)^2\dif t.
+  \]
+  Applied to differences, this isometry shows that any two approximations give the same limit. On each interval the quadratic variation increases by $H_j^2\Delta t_j$. For deterministic coefficients the sum is Gaussian, and the limit retains this law with the limiting variance. See \cite[\S\S 4.2--4.4]{Shreve} for the extension to general integrands.
+\end{proof}
+
+\begin{remark}[Quadratic variation versus variance]
+  The identity $\Var(I(T))=\E\big[[I,I](T)\big]$ relates variation along a path to dispersion across paths for this martingale starting at zero. For $H=1$, $[W,W](2)=\Var(W(2))=2$. For $H=W$, the realized variation $\int_0^T W(t)^2\dif t$ varies from path to path, but its expectation is $\int_0^T t\dif t=T^2/2$. For stock trading gains $\int H\dif S$ in \cref{eq:gbm}, the quadratic variation is $\int H^2\sigma^2 S^2\dif t$. A random drift term can also affect the variance of gains.
+\end{remark}
+
+\begin{example}[Why the evaluation point matters]\label{ex:WdW}
+  Ordinary calculus suggests $\int_0^T W\dif W=W(T)^2/2$. This would give a positive expected gain from trading a martingale. Where does the extra gain come from?
+
+  Write $W_j=W(t_j)$. Expanding $W_{j+1}^2-W_j^2=2W_j\Delta W_j+(\Delta W_j)^2$ and summing gives
+  \[
+    \sum_j W_j\Delta W_j=\frac{W(T)^2-Q_\pi}{2}
+    \ \xrightarrow{L^2}\ \int_0^T W(t)\dif W(t)=\frac{W(T)^2-T}{2}.
+  \]
+  The correction $-T/2$ restores zero expected gain. Using $W_{j+1}$ adds $Q_\pi$ and gives $(W(T)^2+T)/2$ in the limit. Using the endpoint average $(W_j+W_{j+1})/2$ adds $Q_\pi/2$, recovering $W(T)^2/2$ exactly. This symmetric sum gives the Stratonovich integral here. Both alternatives use information acquired during the holding period.
+\end{example}
+
+
+\subsection{It\^o's lemma}\label{sec:itolemma}
+The identity for $W^2$ in \cref{ex:WdW} is the simplest instance of a general chain rule. In a Taylor expansion of $f(t,W(t))$, the term $\tfrac12 f_{xx}(\Delta W)^2$ is of order $\Delta t$, so its contribution survives summation. Terms of higher order do not, since $\sum_j|\Delta W_j|^3\le\max_j|\Delta W_j|\,Q_\pi\to0$.
+
+\begin{theorem}[It\^o's lemma]\label{thm:itolemma}
+  For $f\in C^{1,2}$ (continuous $f_t,f_x,f_{xx}$) and Brownian motion $W$,
+  \[
+    \dif f(t,W(t))=\Big(f_t+\tfrac12 f_{xx}\Big)\dif t+f_x\dif W(t).
+  \]
+  The shorthand means that
+  \[
+    f(T,W(T))-f(0,0)=\int_0^T\Big(f_t+\tfrac12 f_{xx}\Big)(t,W(t))\dif t
+        +\int_0^T f_x(t,W(t))\dif W(t).
+  \]
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+  Suppose first that the derivatives are bounded. Write $W_j=W(t_j)$ and expand over each step of a partition,
+  \[
+    f(T,W(T))-f(0,0)=\sum_j\Big(f_t\,\Delta t_j+f_x\,\Delta W_j+\tfrac12f_{xx}(\Delta W_j)^2\Big)+R_\pi,
+  \]
+  with the derivatives evaluated at $(t_j,W_j)$. The first sum is a Riemann sum and the second converges in mean square to the It\^o integral. In the third we want to replace $(\Delta W_j)^2$ by $\Delta t_j$. The errors $f_{xx}\big((\Delta W_j)^2-\Delta t_j\big)$ have conditional mean zero given $\cF_{t_j}$, so they are uncorrelated. The second moment of their sum is
+  \[
+    2\sum_j\E[f_{xx}(t_j,W_j)^2]\,(\Delta t_j)^2\le 2T\,\|\pi\|\,\sup f_{xx}^2\longrightarrow0.
+  \]
+  The remainder satisfies $|R_\pi|\le\omega_\pi(T+Q_\pi)$, where $\omega_\pi$ bounds the change of $f_t$ and $\tfrac12f_{xx}$ along the path within one step. It vanishes by continuity. For general $f$, stop the path when $|W|$ first reaches $n$ and let $n\to\infty$. Details are in \cite[Theorem~4.4.1]{Shreve}.
+\end{proof}
+
+For $f(x)=x^2$, $\dif(W^2)=\dif t+2W\dif W$. Subtracting elapsed time leaves the martingale $W(t)^2-t$, since $\E\int_0^T 4W(t)^2\dif t=2T^2<\infty$.
+
+\paragraph{When can we take expectations?}
+Zero drift by itself gives a \textit{local martingale}. This means we can stop the process at a sequence of increasing stopping times approaching the horizon and obtain martingales. Before dropping a stochastic integral from an expectation, check that it is a true martingale. The square-integrability condition of \cref{def:itoint} suffices and will be our usual test.
+
+\begin{definition}[It\^o process]\label{def:Itopro}
+  An \textit{It\^o process} has initial value $X(0)$ and dynamics
+  \[
+    X(t)=X(0)+\int_0^t a(u)\dif u+\int_0^t b(u)\dif W(u),
+    \qquad \dif X=a\dif t+b\dif W,
+  \]
+  with predictable drift $a$ and diffusion coefficient $b$ satisfying $\int_0^T(|a|+b^2)\dif t<\infty$ almost surely. The stochastic integral here can be defined by stopping when $\int_0^t b^2\dif u$ reaches successively larger thresholds.
+\end{definition}
+
+The finite-variation part contributes zero quadratic variation, so $[X,X](t)=\int_0^t b(u)^2\dif u$. For a predictable $H$ with $\int_0^T(|Ha|+H^2b^2)\dif t<\infty$ almost surely, integration against $X$ means integrating against its two components, $H\dif X=Ha\dif t+Hb\dif W$. Thus the general chain rule takes the form
+\[
+  \dif f(t,X)=f_t\dif t+f_x\dif X+\tfrac12f_{xx}\dif[X,X]
+    =\Big(f_t+a f_x+\tfrac12 b^2 f_{xx}\Big)\dif t+b f_x\dif W.
+\]
+For two It\^o processes, the corresponding rule applied to $f(x,y)=xy$ gives the \textit{product rule}
+\begin{equation}\label{eq:itoprod}
+  \dif(XY)=X\dif Y+Y\dif X+\dif[X,Y].
+\end{equation}
+Here $\dif[X,Y]=\dif X\dif Y=b_X b_Y\dif t$ for a common Brownian driver. For drivers with instantaneous correlation $\rho$, the term becomes $\rho b_X b_Y\dif t$.
+
+\begin{example}[The area under a Brownian path]\label{ex:intWdt}
+  An increment at time $t$ affects every subsequent level until $T$. How does this determine the distribution of $\int_0^T W(t)\dif t$? Apply \eqref{eq:itoprod} to $(T-t)W(t)$. The cross term vanishes and the product is zero at both endpoints, giving
+  \[
+    \int_0^T W(t)\dif t=\int_0^T(T-t)\dif W(t)
+      \sim\cN\!\left(0,\int_0^T(T-t)^2\dif t\right)=\cN(0,T^3/3).
+  \]
+  The remaining time $T-t$ is the deterministic weight in \cref{thm:itoprop}(iv).
+\end{example}
+
+
+\subsection{Geometric Brownian motion}\label{sec:gbm}
+Suppose a stock earns a constant rate on average and its percentage moves have a constant volatility. What is the law of its price after $T$ years? And how much can one path tell us about the two parameters?
+
+\begin{example}[Solving for the price]\label{ex:GBM}
+  Model the stock's proportional changes by
+  \begin{equation}\label{eq:gbm}
+    \dif S(t)=\mu(t)S(t)\dif t+\sigma(t)S(t)\dif W(t),\qquad S(0)>0,
+  \end{equation}
+  with expected return rate $\mu$ and volatility $\sigma>0$. With constant parameters this is \textit{geometric Brownian motion} (GBM). Proportional changes of $S$ are additive changes of $\ln S$, so we apply It\^o's lemma to the logarithm. Since $\partial_S\ln S=1/S$ and $\partial_{SS}\ln S=-1/S^2$,
+  \[
+    \dif\ln S=\frac{\dif S}{S}-\frac{\dif[S,S]}{2S^2}
+      =\Big(\mu-\tfrac12\sigma^2\Big)\dif t+\sigma\dif W.
+  \]
+  Integrating and exponentiating gives
+  \[
+    S(t)=S(0)\exp\!\left(\int_0^t \Big(\mu(u)-\tfrac12\sigma^2(u)\Big)\dif u
+              +\int_0^t\sigma(u)\dif W(u)\right).
+  \]
+  For constant coefficients, $S(t)=S(0)e^{(\mu-\sigma^2/2)t+\sigma W(t)}$. The reduction in log growth comes from the negative curvature of the logarithm. The binomial tree in \cref{rmk:logbi} recovers the same law.
+\end{example}
+
+\paragraph{The log-normal law.}
+With constant parameters, let $y=T^{-1}\ln(S(T)/S(0))$ be the annualized log return. Then
+\begin{equation}\label{eq:yield}
+  y\sim\cN\!\left(\mu-\tfrac12\sigma^2,\;\frac{\sigma^2}{T}\right).
+\end{equation}
+Volatility is the standard deviation of the one-year log return. Over $T$ years the \emph{average} annual return $y$ becomes less uncertain, with standard deviation $\sigma/\sqrt T$. The \emph{total} log return $Ty$ becomes more uncertain, with standard deviation $\sigma\sqrt T$.
+
+\paragraph{The average path and the typical path.}
+Let $X=e^Y$ with $Y\sim\cN(m,w^2)$. Completing the square gives $\E[X]=e^{m+w^2/2}$. The exponential is increasing, so the median of $X$ is $e^m$. Maximizing the density gives the mode $e^{m-w^2}$. For the stock,
+\[
+  \text{mean} = S(0)e^{\mu T} \;>\; \text{median} = S(0)e^{(\mu - \sigma^2/2)T} \;>\; \text{mode} = S(0)e^{(\mu - 3\sigma^2/2)T}.
+\]
+The mean also follows from \eqref{eq:gbm} without the law. The It\^o integral has mean zero, so $\dif\E[S]/\dif t=\mu\E[S]$. The expected price compounds at the rate $\mu$, but half of all paths end below a price that compounds at $\mu-\sigma^2/2$. A few very high paths pull the mean above the median (\cref{fig:lognormal}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{pic/lognormal.pdf}
+  \caption{A normal variable $Y\sim\cN(m,w^2)$ (left) and the log-normal $X=e^Y$ (right), with $m=2.5$ and $w=0.6$. The mode of $X$ lies below its median and the mean above it.}
+  \label{fig:lognormal}
+\end{figure}
+
+\begin{remark}[Volatility drag]
+  One investment gains $20\%$ and then loses $20\%$. Another stays flat. Both have zero arithmetic mean return, but the first ends at $1.2\times0.8=0.96$ per dollar, a geometric mean return of $\sqrt{0.96}-1\approx-2.02\%$ per period. The second-order approximation $\ln(1+r)\approx r-r^2/2$ gives an average log return of $-2\%$. In GBM the correction $-\sigma^2/2$ is exact. At fixed $\mu$, higher volatility lowers the median terminal price and leaves $\E[S(T)]$ unchanged.
+\end{remark}
+
+\begin{remark}[Realized variance]\label{rmk:rvgbm}
+  For constant parameters set $m=\mu-\sigma^2/2$. Observed log returns satisfy $\Delta\ln S_j=m\Delta t_j+\sigma\Delta W_j$. Their sum of squares is the \textit{realized variance}
+  \[
+    \mathrm{RV}_\pi=\sum_j(\Delta\ln S_j)^2
+    =m^2\sum_j(\Delta t_j)^2+2m\sigma\sum_j\Delta t_j\,\Delta W_j+\sigma^2 Q_\pi.
+  \]
+  The first two terms vanish with the mesh (\cref{sec:bm}). The last tends to $\sigma^2T$ in mean square. Thus $\mathrm{RV}_\pi/T$ estimates the variance \emph{rate}. For $n$ equal steps, the leading term $\sigma^2 Q_\pi/T$ has standard deviation $\sigma^2\sqrt{2/n}$. At very high sampling rates, measurement noise can dominate the price changes (\cref{sec:rv}).
+\end{remark}
+
+\begin{remark}[Estimating volatility and drift]\label{rmk:sigvsmu}
+  Summing returns instead of their squares gives just the log change between the two endpoints. Even with known $\sigma$, \eqref{eq:yield} gives
+  \[
+    \hat\mu=\frac1T\ln\frac{S(T)}{S(0)}+\frac{\sigma^2}{2},
+    \qquad \SE(\hat\mu)=\frac{\sigma}{\sqrt T}.
+  \]
+  With $20\%$ annual volatility, a standard error of two percentage points requires $100$ years of data under this model. Sampling more often over the same years leaves that error unchanged. The distinction between observation count and elapsed time recurs in Sharpe ratio inference (\cref{sec:sharpe}).
+\end{remark}
+
+
+\subsection{Change of measure and Girsanov's theorem}\label{sec:girsanov}
+Can we value a payoff under one probability law and hedge it under another? A hedge works if its terminal value matches the payoff almost surely. Two \textit{equivalent} measures assign zero probability to exactly the same events. They agree on whether the hedge works, even if they disagree on how likely exercise is.
+
+For an integrable random variable $X$, its distribution $\mu_X(B)=\Prob(X\in B)$ gives $\E[X]=\int x\dif\mu_X(x)$. If $X$ has density $f_X$, then $\dif\mu_X(x)=f_X(x)\dif x$. A change of probability measure uses the same idea on the space of outcomes, with a density relative to $\Prob$.
+
+\begin{definition}[Radon--Nikodym derivative]\label{def:rn}
+  Let $Z$ be a random variable with $Z > 0$ almost surely and $\E[Z] = 1$. Then $\Q(A) = \int_A Z\dif\Prob$ ($A\in\cF$) defines a probability measure equivalent to $\Prob$, and $Z = \dif\Q/\dif\Prob$ is its \textit{Radon--Nikodym derivative}. Expectations transform via
+  \[
+    \EQ[X] = \E[ZX], \qquad \E[X] = \EQ[X/Z].
+  \]
+  Conversely, every probability measure equivalent to $\Prob$ arises in this way.
+\end{definition}
+
+The \textit{density process} $Z(t)=\E[Z\mid\cF_t]$ is a $\Prob$-martingale by the tower property. For $s\le t$ and an $\cF_t$-measurable, $\Q$-integrable payoff $Y$, Bayes' rule gives
+\[
+  \EQ[Y\mid\cF_s]=\frac{\E[Z(t)Y\mid\cF_s]}{Z(s)}
+                 =\E\!\left[\frac{Z(t)}{Z(s)}Y\,\Big|\,\cF_s\right].
+\]
+The ratio updates the weights only for the information arriving between $s$ and $t$. It appears again in the change of numeraire in \cref{sec:numeraire}.
+
+\begin{example}[Changing the mean of a normal variable]\label{ex:rnnormal}
+  Suppose $X\sim\cN(0,1)$ under $\Prob$ and $Y=X+\theta$ for a constant $\theta>0$. To make $Y$ standard normal under $\Q$, we need the density of $X$ to change from $n(x)$ to $n(x+\theta)$. Dividing the two densities gives
+  \[
+    Z=\frac{n(X+\theta)}{n(X)}=\exp\!\left(-\theta X-\tfrac12\theta^2\right).
+  \]
+  The ratio is positive and integrates to one under $\Prob$. Indeed,
+  \[
+    \Q(Y\le b)=\int_{-\infty}^{b-\theta}n(x+\theta)\dif x=\Phi(b).
+  \]
+  Large positive values of $X$ get less weight. This explains the minus sign in the next theorem.
+\end{example}
+
+\begin{theorem}[Girsanov]\label{thm:girsanov}
+  Let $W$ be a $\Prob$-Brownian motion and $\Theta$ predictable with $\int_0^T \Theta^2\dif u<\infty$ almost surely. Suppose the stochastic exponential
+  \[
+    Z(t)=\exp\!\left(-\int_0^t\Theta(u)\dif W(u)-\frac12\int_0^t\Theta(u)^2\dif u\right)
+  \]
+  is a true martingale. Then $\dif\Q=Z(T)\dif\Prob$ defines an equivalent probability measure on $\cF_T$, under which $\tilde W(t)=W(t)+\int_0^t\Theta(u)\dif u$ is Brownian motion.
+\end{theorem}
+
+It\^o's lemma gives $\dif Z=-\Theta Z\dif W$. The second term in the exponent cancels the drift from curvature, as in GBM. To ensure $\E[Z(T)]=1$, it suffices to check either $\E\int_0^T\Theta^2 Z^2\dif u<\infty$ (\cref{thm:itoprop}) or \textit{Novikov's condition}, $\E[\exp(\tfrac12\int_0^T\Theta^2\dif u)]<\infty$ \cite[\S 3.5.D]{KaratzasShreve}. Bounded $\Theta$ satisfies the latter.
+
+\begin{proof}[Proof sketch]
+  By L\'evy's characterization, a continuous local martingale that starts at zero and has quadratic variation $t$ is a Brownian motion. The added integral has finite variation, so $[\tilde W,\tilde W](t)=[W,W](t)=t$. It remains to show that $\tilde W$ is a local martingale under $\Q$. By Bayes' rule this holds if $\tilde WZ$ is a local martingale under $\Prob$. The product rule gives
+  \begin{align*}
+    \dif(\tilde WZ)&=\tilde W\dif Z+Z\dif\tilde W+\dif[\tilde W,Z]\\
+      &=-\Theta\tilde WZ\dif W+\big(Z\dif W+\Theta Z\dif t\big)-\Theta Z\dif t
+       =\big(1-\Theta\tilde W\big)Z\dif W.
+  \end{align*}
+  The drift added to $W$ is canceled by the cross variation with $Z$. See \cite[\S\S 4.6.3 and~5.2.1]{Shreve}.
+\end{proof}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{pic/girsanov.pdf}
+  \caption{Changing the weights of 45 simulated paths of $X(t)=W(t)+\theta t$ for $\theta=1.4$. Under $\Q$ the paths with lower endpoints receive more weight. Dashed lines show theoretical means. At $T=1$ the density of $X(T)$ shifts from $\cN(\theta,1)$ to $\cN(0,1)$.}
+  \label{fig:girsanov}
+\end{figure}
+
+\begin{remark}[What a change of measure preserves]\label{rmk:volinv}
+  Substitute $\dif W=\dif\tilde W-\Theta\dif t$ in $\dif X=a\dif t+b\dif W$. The new drift is $a-b\Theta$ and the diffusion coefficient is still $b$. Each path accumulates the same quadratic variation under both measures. \Cref{fig:girsanov} illustrates how the weights change.
+
+  For example, take two GBMs with distinct positive constant volatilities $\sigma_1$ and $\sigma_2$. Along dyadic grids, the squared log returns sum in the limit to $\sigma_1^2T$ almost surely in the first model and $\sigma_2^2T$ in the second. For $T>0$ these events are disjoint. The continuous-path laws are \textit{mutually singular}, so reweighting cannot turn one into the other.
+\end{remark}
+
+
+\subsection{Risk-neutral pricing}\label{sec:rnm}
+Measure wealth in units of the money market account. In these units, a dollar left in the account has constant value. We seek a measure under which a discounted trading gain has zero conditional mean, so that taking a conditional expectation recovers the cost of a hedge.
+
+\paragraph{Discounting.}
+Consider a frictionless market with a non-dividend-paying stock following \eqref{eq:gbm} and a money market account $B(t)=\exp(\int_0^t r(u)\dif u)$, where $r$ is a predictable, integrable short rate. Let $D(t)=1/B(t)$. Since $\dif D=-rD\dif t$ has finite variation, \eqref{eq:itoprod} gives
+\[
+  \dif(DS)=DS\big((\mu-r)\dif t+\sigma\dif W\big)
+          =\sigma DS\big(\dif W+\Theta\dif t\big),
+  \qquad \Theta=\frac{\mu-r}{\sigma}.
+\]
+The \textit{market price of risk} $\Theta$ is the excess return rate per unit of volatility. It is the continuous-time counterpart of the Sharpe ratio in \cref{sec:sharpe}.
+
+\paragraph{The risk-neutral measure.}
+Assume \cref{thm:girsanov} applies to this $\Theta$. Under the resulting measure $\Q$,
+\[
+  \dif(DS)=\sigma DS\dif\tilde W,\qquad
+  \dif S=rS\dif t+\sigma S\dif\tilde W.
+\]
+We assume $\EQ\int_0^T(\sigma DS)^2\dif t<\infty$ so that $DS$ is a martingale. This holds in the constant-parameter Black--Scholes market. In that case, when $\mu>r$ the measure $\Q$ gives relatively more weight to low stock returns (\cref{ex:rnnormal}).
+
+\begin{remark}[One price for a shared risk]\label{rmk:mpr}
+  Suppose two traded assets have returns $\dif f_i/f_i=\mu_i\dif t+\sigma_i\dif W$ driven by the same Brownian motion. Investing $\sigma_2$ dollars in the first and $-\sigma_1$ in the second cancels the shock. Financing the net cost at rate $r$ leaves the instantaneous gain
+  \[
+    \big[\sigma_2(\mu_1-r)-\sigma_1(\mu_2-r)\big]\dif t.
+  \]
+  In a frictionless arbitrage-free market this must vanish. Each asset therefore satisfies $\mu_i-r=\sigma_i\Theta$ when the stock spans the risk. The sign of $\sigma_i$ records the direction of exposure.
+\end{remark}
+
+\paragraph{Pricing by replication.}
+A portfolio of value $X$ holds $\Delta$ shares and $X-\Delta S$ dollars in the account. It is \textit{self-financing} if all rebalancing is paid for within the portfolio. Then
+\begin{align*}
+  \dif X&=\Delta\dif S+r(X-\Delta S)\dif t,\\
+  \dif(DX)&=\Delta\dif(DS)=\Delta\sigma DS\dif\tilde W.
+\end{align*}
+For a predictable hedge satisfying $\EQ\int_0^T(\Delta\sigma DS)^2\dif t<\infty$, the discounted wealth is a $\Q$-martingale. If the hedge produces a claim's sole payoff $X(T)=V(T)$ almost surely, its value $X(t)$ equals the claim price $V(t)$ by no-arbitrage. Taking conditional expectations and dividing by $D(t)$ gives the \textit{risk-neutral pricing formula}
+\begin{equation}\label{eq:rnpf}
+  V(t)=\frac{\EQ[D(T)V(T)\mid\cF_t]}{D(t)}
+      =\EQ\!\left[e^{-\int_t^T r(u)\dif u}\,V(T)\,\Big|\,\cF_t\right].
+\end{equation}
+For constant $r$ the discount factor comes outside the expectation. For random rates the payoff and discount factor may be correlated.
+
+The drift $\mu$ has dropped out. Investors who disagree about it still agree on the price, because the price is the cost of a strategy. Forecasting under $\Prob$ is a separate question.
+
+\paragraph{Why volatility raises the value of convex payoffs.}
+In the constant-parameter model, compare $\sigma_2>\sigma_1>0$. Under $\Q$ we can generate a terminal price with the higher volatility by multiplying the lower-volatility price by an independent log-normal factor,
+\[
+  S_2(T)=S_1(T)e^{sZ-s^2/2},\qquad s^2=(\sigma_2^2-\sigma_1^2)T,\qquad Z\sim\cN(0,1).
+\]
+The factor has mean one, so $\EQ[S_2(T)\mid S_1(T)]=S_1(T)$. Conditional Jensen's inequality gives $\EQ[g(S_2(T))\mid S_1(T)]\ge g(S_1(T))$ for any integrable convex payoff $g$. Discounting preserves the inequality. This proves the volatility comparison for calls and puts and explains the role of convexity in \cref{sec:gamma,sec:vega}.
+
+
+\subsection{Hedging and the fundamental theorems}\label{sec:hedging}
+Pricing by replication leaves one question open. Given a payoff, can we construct the required strategy? For a fair coin toss the answer is simple. A martingale rises or falls by the same amount at the next toss, so one stake chosen before the toss reproduces it. The same holds with one source of Brownian risk, where the stake becomes a process $\Gamma$ \cite[Theorem~5.3.1]{Shreve}.
+
+\begin{theorem}[Martingale representation]\label{thm:rep}
+  In the augmented natural filtration of a Brownian motion $W$, every square-integrable martingale $M$ has a representation
+  \[
+    M(t)=M(0)+\int_0^t \Gamma(u)\dif W(u),
+    \qquad \E\int_0^T\Gamma(u)^2\dif u<\infty,
+  \]
+  for a predictable $\Gamma$, unique up to sets of $\dif t\dif\Prob$ measure zero.
+\end{theorem}
+
+\paragraph{Constructing the hedge.}
+Assume the filtration is generated by $W$ with the usual augmentation and $D(T)V(T)$ is square-integrable under $\Q$. The representation property carries over to $\tilde W$ under the change of measure \cite[Corollary~5.3.2]{Shreve}. Compare the candidate discounted price from \eqref{eq:rnpf} with the wealth dynamics in \cref{sec:rnm},
+\begin{align*}
+  D(t)V(t)&=V(0)+\int_0^t \tilde\Gamma(u)\dif\tilde W(u),\\
+  D(t)X(t)&=X(0)+\int_0^t \Delta(u)\sigma(u)D(u)S(u)\dif\tilde W(u).
+\end{align*}
+Choose $X(0)=V(0)$ and match the integrands. Since $\sigma DS>0$, the required number of shares is
+\[
+  \Delta(t)=\frac{\tilde\Gamma(t)}{\sigma(t)D(t)S(t)}.
+\]
+For a smooth price $V(t)=v(t,S(t))$, It\^o's lemma gives $\tilde\Gamma=\sigma DS\,v_S$. We recover \textit{delta hedging}, $\Delta=v_S$ (\cref{sec:dh,rmk:FK}). The representation also covers path-dependent claims.
+
+\begin{theorem}[Fundamental theorems of asset pricing]\label{thm:ftap}
+  Consider a frictionless continuous market on a finite horizon with trivial initial information, locally bounded discounted prices and the usual admissibility condition that discounted gains are bounded below by a constant.
+  \begin{enumerate}[label=(\roman*)]
+    \item \textup{(No-arbitrage)} An equivalent local martingale measure exists if and only if there is \textit{no free lunch with vanishing risk} \cite{Delbaen1994}. In particular, existence rules out arbitrage.
+    \item \textup{(Completeness)} Given existence, the measure is unique if and only if the market is complete, meaning every bounded discounted claim can be replicated with bounded discounted wealth.
+  \end{enumerate}
+\end{theorem}
+
+The easy direction of (i) takes one line. A discounted gain bounded below is a supermartingale under the equivalent measure, so it cannot start at zero, stay nonnegative and win with positive probability. The converse needs the stronger condition, which also excludes sequences of trades that approach an arbitrage with vanishing downside.
+
+In the one-stock Brownian model, the martingale condition fixes $\Theta=(\mu-r)/\sigma$, and the construction above spans the risk. Now let a second Brownian shock drive volatility, with only the stock and cash to trade. The stock fixes one risk premium and leaves the other free. Claims exposed to the second shock have different prices under different equivalent measures. This is \textit{incompleteness}. Prices of traded options narrow the choice.
+
+\practice Replication assumes continuous trading, no costs and no jumps. A desk rebalances a few times a day, pays the spread each time and cannot trade during a jump. \Cref{sec:discretehedge} estimates the resulting error.
+
+\begin{recap}{stoch}{Stochastic calculus}
+  Quadratic variation belongs to the path. Drift belongs to the measure.
+  \begin{itemize}[leftmargin=*]
+    \item \textit{Brownian motion.} An increment over $h$ has law $\cN(0,h)$. Paths have infinite total variation and $[W,W](T)=T$. The rule $(\dif W)^2=\dif t$ describes accumulated squares.
+    \item \textit{It\^o integral.} For square-integrable predictable $H$, $I=\int H\dif W$ is a martingale starting at zero. Its quadratic variation is $\int H^2\dif t$ and its variance is the expectation of that integral.
+    \item \textit{Chain rule.} For $\dif X=a\dif t+b\dif W$, $\dif f=f_t\dif t+f_x\dif X+\tfrac12 b^2 f_{xx}\dif t$. Zero drift gives a local martingale. Check integrability before taking expectations.
+    \item \textit{GBM.} For constant coefficients, $S(t)=S(0)e^{(\mu-\sigma^2/2)t+\sigma W(t)}$. Sampling more often improves the estimate of $\sigma^2$ in the ideal model. Estimating drift precisely requires a long time horizon.
+    \item \textit{Girsanov.} Under the hypotheses of \cref{thm:girsanov}, $\dif\tilde W=\dif W+\Theta\dif t$ is a Brownian increment under $\Q$. With $\Theta=(\mu-r)/\sigma$, the drift of $\dif S/S$ becomes $r$.
+    \item \textit{Replication.} For a hedge with discounted wealth a $\Q$-martingale, $D(t)V(t)=\EQ[D(T)V(T)\mid\cF_t]$. A smooth price $v(t,S)$ gives $\Delta=v_S$. Uniqueness of the pricing measure characterizes completeness under \cref{thm:ftap}.
+  \end{itemize}
+\end{recap}
+
+\begin{review}
+  \qa{What are $\E[W(t)^4]$ and $\E[W(s)W(t)]$?}
+     {They are $3t^2$ and $\min(s,t)$ by Gaussian scaling and independent increments.}
+  \qa{If the grid is four times finer, what happens to the standard deviation of $Q_n$ and the mean of $F_n$?}
+     {The first halves and the second doubles (\cref{rmk:absqv}). A single squared increment divided by its duration still has a $\chi^2_1$ law.}
+  \qa{Which of $W^2$, $W^2-t$, $W^3-3tW$ and $e^{\theta W-\theta^2t/2}$ are martingales for constant $\theta$?}
+     {All except $W^2$, which has drift one. The others have zero drift and square-integrable diffusion terms on every finite horizon.}
+  \qa{What is the distribution of $\int_0^T W(t)\dif t$?}
+     {It is $\cN(0,T^3/3)$. Each shock has weight $T-t$ in the equivalent Wiener integral (\cref{ex:intWdt}).}
+  \qa{Why does choosing the position before the price move matter for $\int W\dif W$?}
+     {The left-endpoint strategy earns $(W(T)^2-T)/2$. Using the endpoint average adds $T/2$ by using future information (\cref{ex:WdW}).}
+  \qa{Why does the mean of $S(T)$ exceed its median in constant-volatility GBM with $\sigma,T>0$?}
+     {Exponentiation gives the upper tail more weight. The mean is $S(0)e^{\mu T}$ and the median is smaller by a factor $e^{\sigma^2T/2}$.}
+  \qa{Why does the physical drift disappear from the Black--Scholes price?}
+     {Replication fixes the price. Discounting and changing measure replace $\mu$ by $r$ while preserving quadratic variation, hence the same $\sigma$.}
+  \qa{Why can a second independent Brownian shock make the market incomplete?}
+     {With one stock and cash, a hedge can match only one direction of risk. The price of the unspanned risk remains undetermined.}
+\end{review}

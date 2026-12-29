@@ -1,0 +1,390 @@
+\section{The Greeks}\label{sec:greeks}
+\indexresults{greeks}
+A desk sells a call and buys enough stock to hedge it. How many shares does it need now? How will that number change if the price moves, volatility rises or a day passes? The \textit{Greeks} are partial derivatives of the option value that answer these questions.
+
+We derive their common structure in \cref{sec:greeksum} and study each exposure in \crefrange{sec:delta}{sec:rho}. A hedge that removes the first-order exposure to the stock still earns or loses money through curvature. \Cref{sec:dynhedge,sec:discretehedge,sec:varswap} study this gain, the error of hedging at discrete times and a contract that pays for variance alone.
+
+\paragraph{Conventions and references.}
+Use the European options of \cref{sec:bsm} with no dividends, $S=S(t)$, $\tau=T-t$ in years and $n=\Phi'$. A derivative holds the other inputs fixed. For time, $\Theta=V_t=-V_\tau$ measures the effect of advancing the calendar. The higher derivatives below use $\partial_\tau$, so reverse their signs for a day passing. Quotes and sign conventions vary across desks \cite{Natenberg,Hull}.
+
+Unless a panel varies an input, the figures use $r=0$, $S=K=100$, $\sigma=25\%$ and $\tau=3$ months. The delta axes use $100\Delta$, so a call quoted at $25$ delta has $\Delta=0.25$. The formulas use unscaled derivatives.
+
+
+\subsection{Formulas and unifying structure}\label{sec:greeksum}
+The formulas need a volatility. The market gives us a price instead. We solve for the volatility that reproduces it.
+
+\begin{definition}[Implied volatility]\label{def:impvol}
+  For a European call with $(S-Ke^{-r\tau})^+< C_{\mathrm{mkt}}<S$ and $S,K,\tau>0$, the \textit{implied volatility} $\sigma_{\mathrm{imp}}$ is the unique positive solution of
+  \[
+    C_{\mathrm{BSM}}(S,K,r,\tau,\sigma_{\mathrm{imp}})=C_{\mathrm{mkt}}.
+  \]
+\end{definition}
+
+As $\sigma$ runs from zero to infinity, the limiting prices are the lower and upper bounds in \cref{sec:parity}. Positive vega ensures strict monotonicity between them. Near either bound, small price errors can produce large changes in implied volatility because vega is small.
+
+A constant-volatility model gives the same implied volatility at every strike and expiry. Market quotes typically vary with strike (the \textit{smile} or \textit{skew}) and expiry (the \textit{term structure}). For example, equity-index puts struck well below spot often carry higher implied volatility than nearby at-the-money options. Together the quotes form a \textit{volatility surface}. A BSM delta computed at one quote holds that volatility fixed. If the surface moves with the stock, the change in the quote also affects the option.
+
+\paragraph{Differentiating the price.}
+Set $F=Se^{r\tau}$, $w=\sigma\sqrt\tau$ and $d_{1,2}=\ln(F/K)/w\pm w/2$. From \cref{rmk:digitals}, $\Delta_C=\Phi(d_1)$. Two derivatives do much of the remaining work,
+\[
+  \pdv{d_1}{S}=\frac{1}{Sw},\qquad \pdv{d_1}{\sigma}=-\frac{d_2}{\sigma}.
+\]
+Thus $\Gamma=n(d_1)/(Sw)$ and $\partial_\sigma\Delta_C=-n(d_1)d_2/\sigma$. For vega, $S\,n(d_1)=Ke^{-r\tau}n(d_2)$ reduces the derivative of the call to $S\,n(d_1)\partial_\sigma(d_1-d_2)=S\,n(d_1)\sqrt\tau$. \Cref{tab:greeks1,tab:greeks2} collect the results. Two identities check them,
+\[
+  \nu=\sigma\tau S^2\Gamma,\qquad
+  \partial_S\nu=\partial_\sigma\Delta\quad\text{(vanna)}.
+\]
+Put--call parity makes $\Delta_C-\Delta_P=1$ and $\nu_C-\nu_P=\Gamma_C-\Gamma_P=0$. Differentiating these constants shows why every entry of \cref{tab:greeks2} is common to calls and puts.
+
+\begin{table}[tbp]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.35}
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    Greek & Definition & Call & Put \\
+    \midrule
+    Delta & $\Delta=\partial_SV$ & $\Phi(d_1)$ & $\Phi(d_1)-1$ \\
+    Gamma & $\Gamma=\partial_{SS}V$ & $n(d_1)/(Sw)$ & $n(d_1)/(Sw)$ \\
+    Vega & $\nu=\partial_\sigma V$ & $S\,n(d_1)\sqrt\tau$ & $S\,n(d_1)\sqrt\tau$ \\
+    Theta & $\Theta=\partial_tV$ & $-\sigma S\,n(d_1)/(2\sqrt\tau)-rKe^{-r\tau}\Phi(d_2)$ & $-\sigma S\,n(d_1)/(2\sqrt\tau)+rKe^{-r\tau}\Phi(-d_2)$ \\
+    Rho & $\rho=\partial_rV$ & $K\tau e^{-r\tau}\Phi(d_2)$ & $-K\tau e^{-r\tau}\Phi(-d_2)$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{Principal BSM sensitivities for European options without dividends, with $w=\sigma\sqrt\tau$. Vega and rho refer to a unit change in the decimal input.}
+  \label{tab:greeks1}
+\end{table}
+
+\begin{table}[tbp]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.35}
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    Name & Definition & General $r$ & At $r=0$ \\
+    \midrule
+    Vanna & $\partial_\sigma\Delta$ & $-n(d_1)d_2/\sigma$ & \textit{same} \\
+    Charm & $\partial_\tau\Delta$ & $n(d_1)\,b/(2\tau w)$ & $-n(d_1)d_2/(2\tau)$ \\
+    Speed & $\partial_S\Gamma$ & $-\Gamma\,(1+d_1/w)/S$ & \textit{same} \\
+    Color & $\partial_\tau\Gamma$ & $-\Gamma\,(1+d_1b/w)/(2\tau)$ & $\Gamma\,(d_1d_2-1)/(2\tau)$ \\
+    Zomma & $\partial_\sigma\Gamma$ & $\Gamma\,(d_1d_2-1)/\sigma$ & \textit{same} \\
+    Volga & $\partial_\sigma\nu$ & $\nu\,d_1d_2/\sigma$ & \textit{same} \\
+    Vega decay & $\partial_\tau\nu$ & $\nu\,(1-d_1b/w)/(2\tau)$ & $\nu\,(1+d_1d_2)/(2\tau)$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{Mixed and higher derivatives, common to calls and puts. Here $b=2r\tau-d_2w$, so $\partial_\tau d_1=b/(2\tau w)$. The time derivatives increase the remaining life $\tau$.}
+  \label{tab:greeks2}
+\end{table}
+
+\begin{remark}[Total volatility and homogeneity]\label{rmk:totalvol}
+  In forward form the call price is $e^{-r\tau}[F\Phi(d_1)-K\Phi(d_2)]$. At fixed forward, strike and discount factor, the only dependence on time and volatility is through $w=\sigma\sqrt\tau$. For any function $g(w)$ the chain rule gives
+  \[
+    \partial_\tau g(w)=\frac{\sigma}{2\tau}\partial_\sigma g(w).
+  \]
+  At $r=0$ this applies at fixed spot to prices, deltas and gammas. Hence
+  \[
+    \Theta=-\frac{\sigma}{2\tau}\nu,\quad
+    \text{charm}=\frac{\sigma}{2\tau}\text{vanna},\quad
+    \text{color}=\frac{\sigma}{2\tau}\text{zomma}.
+  \]
+  Vega has an extra factor $\sqrt\tau$, so $\partial_\tau\nu=(\nu+\sigma\,\text{volga})/(2\tau)$.
+
+  At the forward strike $K=F$, $d_1=-d_2=w/2$ and $e^{-r\tau}F=S$. For small $w$, a first-order Taylor expansion about zero gives
+  \[
+    C=P=S[2\Phi(w/2)-1]\approx0.4\,Sw,\qquad
+    \Delta_C=\Phi(w/2)\approx0.5+0.2\,w.
+  \]
+  These approximations apply at the forward strike even when $r\ne0$. Finally, doubling both $S$ and $K$ leaves $d_1,d_2$ unchanged and doubles the price. Under this rescaling delta is unchanged, gamma halves, and vega and theta double.
+\end{remark}
+
+\paragraph{Reading the shapes.}
+The normal density satisfies $n'(d)=-d\,n(d)$, so each differentiation multiplies it by a simple factor of $d_1$ and $d_2$. For small $w$ we may replace $d_2=d_1-w$ by $d_1$. Every Greek is then a scale times one of five functions of $d=d_1$ (\cref{tab:greeks,fig:second}). The extrema of $d\,n(d)$ occur at $d=\pm1$, which are call deltas near $16$ and $84$. The peaks of $d^2n(d)$ occur at $d=\pm\sqrt2$, near $8$ and $92$ delta. Traders round these to the $15/85$ and $10/90$ landmarks.
+
+The scale column shows how each Greek responds to $\sigma$ and $\tau$ at a fixed delta. As expiry approaches, gamma and theta rise like $1/\sqrt\tau$, charm rises like $1/\tau$, and vega falls like $\sqrt\tau$. A drop in volatility raises gamma, vanna and zomma.
+
+\begin{table}[tbp]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabular}{@{}llll@{}}
+    \toprule
+    Shape & Sensitivity & Scale & Feature in call delta units \\
+    \midrule
+    $n(d)$ & gamma & $1/(S\sigma\sqrt\tau)$ & peak near $50$ \\
+     & $|\Theta|$ & $S\sigma/(2\sqrt\tau)$ & \\
+     & vega & $S\sqrt\tau$ & \\
+    \addlinespace
+    $-d\,n(d)$ & vanna & $1/\sigma$ & opposite peaks near $16$ and $84$ \\
+     & charm & $1/(2\tau)$ & \\
+     & speed & $1/(S^2\sigma^2\tau)$ & \\
+    \addlinespace
+    $(d^2-1)\,n(d)$ & color & $1/(2S\sigma\tau^{3/2})$ & trough near $50$, zeros near $16$ and $84$ \\
+     & zomma & $1/(S\sigma^2\sqrt\tau)$ & \\
+    \addlinespace
+    $d^2\,n(d)$ & volga & $S\sqrt\tau/\sigma$ & peaks near $8$ and $92$ \\
+    $(1+d^2)\,n(d)$ & vega decay & $S/(2\sqrt\tau)$ & peaks near $16$ and $84$ \\
+    \bottomrule
+  \end{tabular}
+  \caption{How the Greeks behave across strikes at fixed $S$, $r=0$ and small $w$. Each is approximately its scale times its shape, with $d=d_1$. For exact signs and zeros use \cref{tab:greeks2}.}
+  \label{tab:greeks}
+\end{table}
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=\textwidth]{pic/greeks-second.pdf}
+  \caption{Mixed and higher derivatives against call delta, unscaled. Subtract $100$ for put delta. The grid marks $16$, $50$ and $84$. Vanna and charm change sign at $d_2=0$, slightly to the right of $50$. Volga has a shallow negative region between its two zeros.}
+  \label{fig:second}
+\end{figure}
+
+
+\subsection{Delta}\label{sec:delta}
+Delta is the slope of the option value as a function of spot (\cref{fig:value}). Selling one call with $\Delta=0.25$ gives the same local price exposure as shorting a quarter of a share. For a contract on $100$ shares the hedge is to buy $25$ shares. A long put has negative delta, so its value rises on a small fall in spot.
+
+For a percentage comparison, the \textit{elasticity} $S\Delta/V$ gives the approximate percentage change in option value per $1\%$ spot increase. A far out-of-the-money (OTM) call can have a tiny delta yet large elasticity because its premium is so small.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{pic/greeks-value.pdf}
+  \caption{European prices with $K=100$ and $r=0$. Each additional dollar of spot is worth almost a dollar to a deep in-the-money call holder. Near expiry the transition from a slope of zero to a slope of one becomes sharper. Put slopes are lower by one.}
+  \label{fig:value}
+\end{figure}
+
+\paragraph{How volatility moves the hedge.}
+In a quiet market an OTM call will probably stay out of the money, and an in-the-money (ITM) call will probably stay in. Their deltas sit near $0$ and $100$. In a volatile market either may cross the strike, and both deltas move toward $50$. More time has the same effect as more volatility (\cref{fig:delta}).
+
+At the forward strike $K=F$, $\Delta_C=\Phi(w/2)$ is slightly above $1/2$. Exactly $50$ delta occurs at $d_1=0$, or $K=F e^{w^2/2}$. The two strikes are close for small total volatility, but the distinction matters when differentiating.
+
+At fixed $S,K,r,\tau$ the sign of \textit{vanna} is the sign of $-d_2$. Raising volatility increases delta when $K>F e^{-w^2/2}$ and decreases it when $K<F e^{-w^2/2}$. In particular, a deep ITM call loses delta as volatility rises, until at very high volatility the sign changes. At $r=0$ the same comparison gives the sign of \textit{charm}, the response to an increase in $\tau$ (\cref{fig:second}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{pic/greeks-delta.pdf}
+  \caption{On the left, put delta is call delta shifted down by $100$ quote units. The other panels hold spot at $100$ and vary volatility or remaining maturity. In both, the $K=100$ call starts near $50$ delta and rises with total volatility.}
+  \label{fig:delta}
+\end{figure}
+
+
+\subsection{Gamma}\label{sec:gamma}
+Gamma is the rate at which delta changes with spot, $\Gamma=V_{SS}$. Long European calls and puts both have positive gamma. For a small price move $\Delta S$, the hedge changes by approximately $\Gamma\,\Delta S$ shares per option. A $1\%$ spot increase changes unscaled delta by about $0.01\,S\Gamma$, or $S\Gamma$ in quoted delta points.
+
+\paragraph{Where is gamma largest?}
+The answer depends on what varies. Across strikes at fixed spot, $\Gamma=n(d_1)/(Sw)$ peaks at $d_1=0$. Across spot prices at fixed strike, the factor $1/S$ also changes. Set \textit{speed}, $\partial_S\Gamma$, to zero in \cref{tab:greeks2}. The peak occurs at $d_1=-w$, or
+\[
+  S=K\exp\!\left[-\left(r+\tfrac32\sigma^2\right)\tau\right].
+\]
+This explains why the peaks in \cref{fig:gamma} sit just to the left of the strike lines. Near expiry both ways of locating the peak give nearly the same answer.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{pic/greeks-gamma.pdf}
+  \caption{Gamma against spot. On the left the vertical lines mark the strikes. Scaling spot and strike together lowers point gamma in inverse proportion. On the right, less time concentrates the same total change in delta into a narrower range of prices.}
+  \label{fig:gamma}
+\end{figure}
+
+At $S=K$, gamma grows like $1/(S\sigma\sqrt{2\pi\tau})$ near expiry. For any fixed $S\ne K$, it tends to zero. A call whose delta goes from $25$ to $75$ over a \$5 move has average gamma $0.10$, or $10$ quoted delta points per dollar. Near expiry a much smaller spot move may require the same hedge adjustment. A close near the strike can also leave the stock position after exercise or assignment uncertain (\textit{pin risk}).
+
+\textit{Color} and \textit{zomma} measure changes in gamma with time to expiry and volatility. At $r=0$, both have the sign of $d_1d_2-1$. More time or volatility spreads the change in delta over a wider range, lowering gamma near the strike and raising it in the wings (\cref{fig:second}).
+
+
+\subsection{Theta}\label{sec:theta}
+Theta measures how the value changes when time passes with spot, volatility and rates held fixed. With $\tau$ in years, $\Theta/365$ approximates the signed change over one calendar day. For $\Theta<0$, the positive cost of a day of time decay is $-\Theta/365$. A trading-day calculation using $1/252$ must use the corresponding time convention for volatility.
+
+\begin{remark}[Theta is the rent on gamma]\label{rmk:thetarent}
+  Rewriting the BSM pricing equation \eqref{eq:bsmpde} gives
+  \begin{equation}\label{eq:bsmgreeks}
+    \Theta+\frac12\sigma^2 S^2\Gamma=r(V-S\Delta).
+  \end{equation}
+  At zero rates $\Theta=-\frac12\sigma^2S^2\Gamma$. The holder of a convex position gains $\frac12\Gamma(\Delta S)^2$ from a move in either direction and pays for this through time decay. For moves of size $S\sigma\sqrt h$ over a period $h$, gain and rent cancel. With nonzero rates, the balance $V-S\Delta$ also earns or costs interest.
+
+  Theta is not always negative. For a deep ITM European put, $\Delta\approx-1$ and $\Gamma\approx0$, so $\Theta\approx rKe^{-r\tau}$. With $r>0$ the put gains value as the payment of $K$ draws closer, and it can trade below intrinsic value before expiry (\cref{fig:amput}). A sufficiently high dividend yield can likewise give a deep ITM call positive theta.
+\end{remark}
+
+At zero rates and fixed spot, $|\Theta|$ and gamma have the same shape across strikes. As expiry approaches, at-the-money (ATM) time value falls to zero like $\sqrt\tau$ even as the magnitude of its instantaneous decay grows like $1/\sqrt\tau$. A fixed distance from the strike, little time value remains to decay (\cref{fig:theta}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{pic/greeks-theta.pdf}
+  \caption{Call value and daily time decay at $S=100$ and zero rates. On the left, the at-the-money curve falls ever more steeply as $\tau\downarrow0$. In the middle, its decay grows without bound, while the decay of the other two strikes dies out. The strikes $90$ and $110$ are equally distant in dollars but not in log moneyness, so their curves differ.}
+  \label{fig:theta}
+\end{figure}
+
+
+\subsection{Vega}\label{sec:vega}
+A move from $20\%$ to $21\%$ volatility is one volatility point. As $\sigma$ is expressed as a decimal, the first-order price change is $\nu/100$. Both calls and puts have positive vega. At $S=K=100$, $r=0$, $\sigma=20\%$ and $\tau=0.25$, this change is about $100\,n(0.05)\sqrt{0.25}/100=0.199$ per share.
+
+The identity $\nu=\sigma\tau S^2\Gamma$ explains an important difference in hedging. A short-dated ATM option can require frequent stock adjustments because gamma is large, yet carry little vega. As $\tau\downarrow0$, its vega is approximately $S\sqrt{\tau/(2\pi)}$. Across strikes at fixed spot, dollar vega peaks at $d_1=0$, while an OTM option can have large \emph{relative} vega $\nu/V$ on a small premium (\cref{fig:vega}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{pic/greeks-vega.pdf}
+  \caption{Call value and vega per volatility point at $S=100$ and zero rates. The ATM price is nearly linear in volatility, so ATM vega is nearly constant. Vega grows with the remaining life.}
+  \label{fig:vega}
+\end{figure}
+
+\textit{Volga} (or \textit{vomma}) measures curvature in volatility. Since $\partial_\sigma\nu=\nu d_1d_2/\sigma$, it vanishes at $d_1=0$ or $d_2=0$. At the forward strike it is slightly negative, with $d_1d_2=-w^2/4$. In the wings it is positive, so higher volatility raises vega. This matters when volatility itself fluctuates. The sensitivity $\partial_\tau\nu$ is often called \textit{vega decay}. Here it is per extra unit of remaining life, so it is positive for ordinary parameters (\cref{fig:second}).
+
+
+\subsection{Rho}\label{sec:rho}
+Rho measures the effect of a change in the continuously compounded rate. A rise of one percentage point changes the value by approximately $0.01\rho$. The input held fixed matters.
+\begin{itemize}
+  \item \textit{Equity options, spot fixed.} Higher rates reduce the present cost of paying the strike. A call gains, with $\rho_C=K\tau e^{-r\tau}\Phi(d_2)>0$. A put holder expects to receive the strike, so $\rho_P=-K\tau e^{-r\tau}\Phi(-d_2)<0$.
+  \item \textit{Options on futures, futures price fixed.} For a premium paid up front, only the discount factor in Black's formula (\cref{rmk:dividends}) depends on $r$, giving $\rho=-\tau V$ for both calls and puts. With futures-style daily settlement the quoted price is undiscounted in this model, so its direct rate sensitivity is zero.
+\end{itemize}
+The factor $\tau$ in the equity formulas makes direct rate sensitivity small close to expiry. For long-dated options the financing assumption can matter substantially.
+
+
+\subsection{Dynamic hedging and gamma scalping}\label{sec:dynhedge}
+After a rally a long call has a larger delta. Its hedger sells more stock. After a decline the hedger buys some back. These trades turn curvature into gains from price fluctuations, a practice known as \textit{gamma scalping}. How large must the fluctuations be to cover time decay and financing?
+
+\begin{theorem}[Gamma-scalping P\&L]\label{thm:gammapnl}
+  Let a non-dividend-paying stock follow a continuous It\^o process with $\dif[S,S](t)=S^2\sigma_{\mathrm{real}}^2(t)\dif t$. Mark a European option at a fixed BSM volatility $\sigma_{\mathrm{imp}}$ and use the corresponding Greeks. Hold one option, short $\Delta$ shares and keep a cash balance $M$ earning $r$. With continuous, frictionless, self-financing rebalancing, the wealth $\Pi=V-\Delta S+M$ satisfies
+  \begin{equation}\label{eq:gammapnl}
+    \dif\Pi-r\Pi\dif t
+      =\frac12\Gamma S^2\big(\sigma_{\mathrm{real}}^2(t)-\sigma_{\mathrm{imp}}^2\big)\dif t.
+  \end{equation}
+\end{theorem}
+\begin{proof}
+  Self-financing means that the cost of changing the stock position flows through the cash balance. Using It\^o's lemma,
+  \[
+    \dif\Pi=\dif V-\Delta\dif S+rM\dif t
+           =\left(\Theta+\tfrac12\Gamma S^2\sigma_{\mathrm{real}}^2(t)+rM\right)\dif t.
+  \]
+  Substitute $\Theta=r(V-S\Delta)-\frac12\Gamma S^2\sigma_{\mathrm{imp}}^2$ from \eqref{eq:bsmgreeks}.
+\end{proof}
+
+Multiplication by $e^{-rt}$ and integration give the discounted profit,
+\[
+  e^{-rT}\Pi(T)-\Pi(0)
+    =\int_0^T e^{-rt}\,\frac12\Gamma(t,S(t))S(t)^2
+            \big(\sigma_{\mathrm{real}}^2(t)-\sigma_{\mathrm{imp}}^2\big)\dif t.
+\]
+The weight $\frac12\Gamma S^2$ is \textit{dollar gamma} in our convention. It is the exchange rate that converts accumulated squared returns into dollars, and it depends on where the stock is. Two paths can have the same integrated variance and different profits. A move near the strike, where dollar gamma is high, matters more than a move of the same percentage far from it.
+
+\begin{example}[A hedge held for one trading day]\label{ex:gammascalp}
+  Return to the three-month call with $S=K=100$, $r=0$ and $\sigma_{\mathrm{imp}}=20\%$. Hold the opening hedge fixed for a trading day $h=1/252$. With $d_1=0.05$, $\Gamma\approx0.03984$ and $\Theta\approx-7.97$ per year, a Taylor approximation gives
+  \[
+    \Delta\Pi\approx\tfrac12\Gamma(\Delta S)^2+\Theta h
+      \approx0.01992\,(\Delta S)^2-0.0316.
+  \]
+  The estimated break-even move is $S\sigma_{\mathrm{imp}}\sqrt h\approx\$1.26$. The gamma gain is quadratic in the move, so either sign gives the same estimate.
+  \begin{center}
+    \begin{tabular}{@{}rrrr@{}}
+      \toprule
+      $|\Delta S|$ & Gamma gain & Time decay & Net P\&L \\
+      \midrule
+      $0.60$ & $0.0072$ & $-0.0316$ & $-0.0245$ \\
+      $1.26$ & $0.0316$ & $-0.0316$ & $0.0000$ \\
+      $2.50$ & $0.1245$ & $-0.0316$ & $0.0929$ \\
+      \bottomrule
+    \end{tabular}
+  \end{center}
+  Values are in dollars per share. A hedge rebalanced during the day also gains from a rally that reverses, when $\Delta S=0$ over the day.
+\end{example}
+
+\begin{remark}[Which volatility sets the hedge?]\label{rmk:hedgevol}
+  Suppose the future volatility were known to be $\sigma_{\mathrm{real}}$. Hedging a long option bought at $\sigma_{\mathrm{imp}}$ with the delta at $\sigma_{\mathrm{real}}$ would lock in the discounted profit $V(0;\sigma_{\mathrm{real}})-V(0;\sigma_{\mathrm{imp}})$, with fluctuating marks along the way. In practice $\sigma_{\mathrm{real}}$ is unknown. Hedging at the quoted volatility gives the path-dependent result \eqref{eq:gammapnl}.
+\end{remark}
+
+
+\subsection{Hedging at discrete times}\label{sec:discretehedge}
+A desk sells the three-month call of \cref{ex:gammascalp} and knows the right volatility. Continuous hedging would leave no risk. How much is left with one hedge a day, and what would more hedges cost?
+
+\paragraph{The error of one step.}
+Take $r=0$, let $\sigma$ be both the realized and the implied volatility, and rebalance $N$ times at intervals $h=T/N$. Over one interval $\Delta S\approx S\sigma\sqrt h\,Z$ with $Z\sim\cN(0,1)$. Since $\Theta=-\frac12\sigma^2S^2\Gamma$, the short hedged position gains approximately
+\[
+  -\tfrac12\Gamma(\Delta S)^2-\Theta h\approx-\tfrac12\,\Gamma S^2\sigma^2h\,(Z^2-1).
+\]
+The seller collects the expected squared move and pays the actual one. Given the past, this error has mean zero and variance $\frac12(\Gamma S^2)^2\sigma^4h^2$. Errors of different steps are uncorrelated, so their variances add.
+
+\paragraph{The error to expiry.}
+Write $\Gamma_t$ for gamma along the path and $\nu$ for the opening vega, so $\Gamma_0S_0^2=\nu/(\sigma T)$. For an option struck near the money, a Gaussian integral gives
+\[
+  \E\big[(\Gamma_tS_t^2)^2\big]\approx\frac{(\Gamma_0S_0^2)^2}{\sqrt{1-t^2/T^2}},
+  \qquad \int_0^T\frac{\dif t}{\sqrt{1-t^2/T^2}}=\frac{\pi T}{2}.
+\]
+The growth near expiry reflects the concentration of gamma at the strike. Summing the variances and using $C\approx\nu\sigma$ (\cref{rmk:totalvol}),
+\begin{equation}\label{eq:hedgeerror}
+  \mathrm{SD}(\text{hedging error})\approx\sqrt{\frac\pi4}\,\frac{\nu\sigma}{\sqrt N}
+  \approx\frac{0.89}{\sqrt N}\,C.
+\end{equation}
+This is the estimate of \cite{KamalDerman1998}. The size is easy to remember. A volatility measured from $N$ returns has sampling error $\sigma/\sqrt{2N}$ (\cref{rmk:absqv}), and multiplying by vega gives $0.71\,\nu\sigma/\sqrt N$. Gamma near expiry adds the rest. For the call above, $C\approx3.99$ and $N=63$ daily hedges give $0.45$, or $11\%$ of the premium. Hedging four times as often only halves the error. See \cite{BoyleEmanuel1980} for the distribution of the error and \cite{BertsimasKoganLo2000} for its limit.
+
+\paragraph{Trading costs.}
+Suppose a trade costs a fraction $c$ of its value. A rebalance trades about $\Gamma|\Delta S|$ shares and costs $c\,\Gamma S^2\sigma\sqrt h\,|Z|$, with $\E|Z|=\sqrt{2/\pi}$. Like time decay, the expected cost per unit time is proportional to $\Gamma S^2$. Costs therefore act like a change of variance. A seller breaks even at the adjusted volatility
+\begin{equation}\label{eq:leland}
+  \hat\sigma^2=\sigma^2\left(1+\frac{2c}{\sigma}\sqrt{\frac{2}{\pi h}}\right),
+  \qquad \hat\sigma-\sigma\approx c\sqrt{\frac{2}{\pi h}},
+\end{equation}
+and a buyer at the same expression with a minus sign. This is Leland's correction \cite{Leland1985}, whose $k$ is the round-trip cost $2c$. With $c=0.05\%$ and daily hedging it adds about $0.6$ volatility points, or $0.13$ per share.
+
+\begin{figure}[tbp]
+  \centering
+  \includegraphics[width=\textwidth]{pic/greeks-hedging.pdf}
+  \caption{A short three-month at-the-money call with $S=100$, $\sigma=20\%$, $r=0$ and proportional cost $c=0.05\%$. Left, the simulated profit of the seller before costs. Right, the error \eqref{eq:hedgeerror} and the expected cost $\nu c\sqrt{2/(\pi h)}$ from \eqref{eq:leland} against simulated values (markers, $40{,}000$ paths).}
+  \label{fig:hedgeerror}
+\end{figure}
+
+\practice The error falls like $\sqrt h$ and the cost rises like $1/\sqrt h$, so no schedule removes both (\cref{fig:hedgeerror}). A desk first nets the deltas of its whole book, which removes most of the trading. Many desks then rehedge when delta has drifted by a set amount instead of at set times. The estimate is optimistic in two ways. A wrong volatility adds the systematic gain or loss of \eqref{eq:gammapnl}. A jump of size $J$ costs the seller about $\frac12\Gamma J^2$, however often the hedge is adjusted.
+
+
+\subsection{Constant exposure to variance}\label{sec:varswap}
+The hedged option pays more for variance near its strike than elsewhere. Can we remove the dependence on \emph{where} the stock moves? A \textit{variance swap} pays the realized variance per year minus a fixed strike $K_{\mathrm{var}}$. In the continuously sampled idealization, the floating payment is $T^{-1}\int_0^T\sigma_{\mathrm{real}}^2(t)\dif t$. We can replicate it without forecasting volatility \cite{Demeterfi1999}. The idea is to find a payoff whose dollar gamma is the same at every price.
+
+\paragraph{The dynamic hedge.}
+Assume the stock is strictly positive, follows a continuous It\^o process and pays no dividends. Set $Y(t)=e^{-rt}S(t)$ and $F=S(0)e^{rT}$. Applying It\^o's formula to $\ln Y$ gives
+\[
+  \int_0^T\sigma_{\mathrm{real}}^2(t)\dif t
+    =2\int_0^T\frac{\dif Y(t)}{Y(t)}-2\ln\frac{S(T)}F.
+\]
+The first term is the terminal gain from holding $2e^{-rT}/Y(t)$ shares financed in cash. The second is the payoff of a short log contract.
+
+\paragraph{The option strip.}
+For a terminal stock price $x$, the function $g(x)=-2\ln(x/F)$ has $g(F)=0$, $g'(F)=-2/F$ and curvature $g''(x)=2/x^2$. Thus $\frac12 x^2 g''(x)=1$ everywhere, which is the constant dollar gamma we wanted. Integrating the curvature twice from $F$ to $x$ gives
+\[
+  g(x)=-\frac{2(x-F)}F
+     +2\int_0^F\frac{(K-x)^+}{K^2}\dif K
+     +2\int_F^\infty\frac{(x-K)^+}{K^2}\dif K.
+\]
+The linear term is a short forward position with zero initial cost. The two integrals buy puts below $F$ and calls above $F$, each weighted by $2/K^2$ per unit of strike.
+
+\paragraph{The fair strike.}
+Write $P(K),C(K)$ for today's prices at expiry $T$. Only the strip has an initial cost. Equating that cost divided by $T$ to the present value of the fixed payment gives
+\[
+  K_{\mathrm{var}}=\frac{2e^{rT}}T\left(
+     \int_0^F\frac{P(K)}{K^2}\dif K
+     +\int_F^\infty\frac{C(K)}{K^2}\dif K\right).
+\]
+A flat BSM volatility gives $K_{\mathrm{var}}=\sigma_{\mathrm{imp}}^2$. With a smile, two surfaces can agree at the money and imply different variance strikes.
+
+\practice A jump breaks the replication. If the stock falls by $20\%$ at once, the realized variance gains $\ln^2(0.8)\approx0.0498$ and the hedge earns only $2[-0.20-\ln(0.8)]\approx0.0463$. Daily sampling and a finite range of strikes add further errors.
+
+\begin{recap}{greeks}{The Greeks}
+  \begin{itemize}[leftmargin=*]
+    \item \textit{Hedge and curvature.} For a non-dividend stock, $\Delta_C=\Phi(d_1)$, $\Delta_P=\Delta_C-1$, $\Gamma=n(d_1)/(S\sigma\sqrt\tau)$ and $\nu=\sigma\tau S^2\Gamma$. At zero rates, $\Theta=-\frac12\sigma^2 S^2\Gamma$.
+    \item \textit{Total volatility.} At fixed forward, strike and discount factor, the price depends on $w=\sigma\sqrt\tau$. For $K=F$ and small $w$, $C\approx0.4\,Sw$ and $\Delta_C\approx0.5+0.2w$.
+    \item \textit{Shapes.} Near expiry ATM gamma and $|\Theta|$ grow like $1/\sqrt\tau$, while ATM vega falls like $\sqrt\tau$. The approximate delta landmarks in \cref{tab:greeks} come from differentiating the normal density.
+    \item \textit{Hedging.} A continuous hedge at fixed implied volatility earns the difference between instantaneous realized and implied variance weighted by dollar gamma, after financing. The log contract and dynamic trading give constant exposure to variance.
+    \item \textit{Discrete hedging.} At the right volatility, $N$ hedges of an ATM option leave an error with standard deviation about $0.89\,C/\sqrt N$. A proportional cost $c$ moves the seller's break-even volatility up by about $c\sqrt{2/(\pi h)}$.
+  \end{itemize}
+\end{recap}
+
+\begin{review}
+  \qa{At the forward strike, is the call delta exactly $50$?}
+     {No. With no dividends $\Delta_C=\Phi(w/2)>1/2$. Exactly $50$ delta occurs at $K=F e^{w^2/2}$.}
+  \qa{What locates the gamma peak across strikes and across spot prices?}
+     {At fixed spot, $d_1=0$. At fixed strike, $d_1=-w$. Both peaks approach the money as expiry nears.}
+  \qa{Do large realized moves guarantee a profit on a long delta-hedged call?}
+     {No. The variance difference in \eqref{eq:gammapnl} is weighted by dollar gamma, which can be small when the largest moves occur.}
+  \qa{Can a long European option have positive theta?}
+     {Yes. A deep ITM put at positive rates gains as receipt of the strike draws closer. A high dividend yield can also give a deep ITM call positive theta.}
+  \qa{What is the approximate one-day hedged P\&L of an ATM straddle after a one-standard-deviation move?}
+     {At zero rates with unchanged implied volatility and a fixed opening hedge, the gamma gain offsets theta to second order (\cref{ex:gammascalp}).}
+  \qa{A desk hedges a short ATM option $N$ times at the right volatility. How large is the error, and what happens if it hedges four times as often?}
+     {Its standard deviation is about $0.89/\sqrt N$ of the premium. It halves, and the expected trading cost doubles.}
+  \qa{At zero rates and ordinary volatility, which ATM option has more vega, one month or one year?}
+     {The one-year option has roughly $\sqrt{12}$ times the vega. The one-month option has larger gamma and daily decay.}
+  \qa{Why do matching European calls and puts have identical gamma and vega?}
+     {Their price difference $S-Ke^{-r\tau}$ is linear in spot and independent of volatility.}
+  \qa{What is the sign of vanna for a call struck above the forward?}
+     {Positive. Then $d_2<0$ and $\partial_\sigma\Delta_C=-n(d_1)d_2/\sigma>0$.}
+\end{review}

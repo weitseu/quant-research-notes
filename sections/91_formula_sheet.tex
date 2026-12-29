@@ -1,0 +1,130 @@
+\section*{Formula sheet}
+\markboth{Formula sheet}{}
+\addcontentsline{toc}{section}{Formula sheet}
+\label{sec:sheet}
+\begingroup
+\small
+\setstretch{1.06}
+\renewcommand{\arraystretch}{1.14}
+\newenvironment{sheetblock}[2]{%
+  \par\addvspace{7pt}\noindent
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.172\linewidth}>{\raggedright\arraybackslash}p{\dimexpr0.828\linewidth-2\tabcolsep\relax}@{}}
+  \multicolumn{2}{@{}l@{}}{\makebox[\linewidth][l]{\textbf{\color{Accent}#1}\hfill #2}}\\
+  \midrule
+}{\bottomrule\end{tabular}\par}
+\newcommand{\sheetlink}[2]{\hyperref[#1]{#2}}
+
+\begin{sheetblock}{Stochastic calculus}{\cref{sec:stoch}\quad\reviewlink{stoch}}
+\sheetlink{sec:bm}{Brownian motion} &
+$W(t)\sim\cN(0,t)$,\quad $\E[W(s)W(t)]=\min(s,t)$,\quad $\E[W(t)^4]=3t^2$,\quad $[W,W](t)=t$.\\
+\sheetlink{sec:itoint}{It\^o integral} &
+$I=\int_0^T H\dif W$ with $\E\int_0^T H^2\dif t<\infty$ has $\E[I]=0$ and $\Var(I)=\E\int_0^T H^2\dif t$. For example, $\int_0^T W\dif W=\tfrac12(W(T)^2-T)$.\\
+\sheetlink{sec:itolemma}{It\^o's lemma} &
+$\dif f=f_t\dif t+f_x\dif X+\tfrac12 f_{xx}\dif[X,X]$. For $\dif X=a\dif t+b\dif W$, $\dif[X,X]=b^2\dif t$.\\
+\sheetlink{sec:gbm}{GBM} &
+$S(t)=S(0)e^{(\mu-\sigma^2/2)t+\sigma W(t)}$ has mean $S(0)e^{\mu t}$, median $S(0)e^{(\mu-\sigma^2/2)t}$ and $[\ln S,\ln S](t)=\sigma^2t$.\\
+\sheetlink{sec:girsanov}{Girsanov} &
+$\dif\tilde W=\dif W+\Theta\dif t$ is Brownian under $\dif\Q=Z(T)\dif\Prob$ if $Z(t)=\exp(-\int_0^t\Theta\dif W-\tfrac12\int_0^t\Theta^2\dif u)$ is a martingale.\\
+\sheetlink{sec:rnm}{Pricing} &
+With $\Theta=(\mu-r)/\sigma$ for one stock, $V(t)=\EQ[e^{-\int_t^T r(u)\dif u}V(T)\mid\cF_t]$ when the discounted claim is a $\Q$-martingale. In units of a traded $N>0$, $V(t)/N(t)=\E^{N}[V(T)/N(T)\mid\cF_t]$ (\cref{sec:numeraire}).\\
+\end{sheetblock}
+
+\begin{sheetblock}{European options without dividends}{\crefrange{sec:bsm}{sec:greeks}\qquad\hyperref[review:bsm]{BSM review}\quad\hyperref[review:greeks]{Greeks review}}
+\sheetlink{sec:bsmformula}{Inputs} &
+$\tau=T-t>0$,\quad $F=Se^{r\tau}$,\quad $w=\sigma\sqrt\tau$,\quad $d_{1,2}=\ln(F/K)/w\pm w/2$.\\
+\sheetlink{thm:bsm}{BSM prices} &
+$C=S\Phi(d_1)-Ke^{-r\tau}\Phi(d_2)$,\quad $P=Ke^{-r\tau}\Phi(-d_2)-S\Phi(-d_1)$.\\
+\sheetlink{sec:parity}{Parity} and \sheetlink{sec:dh}{PDE} &
+$C-P=S-Ke^{-r\tau}$,\quad $\Theta+rS\Delta+\tfrac12\sigma^2 S^2\Gamma=rV$ with $\Theta=V_t$.\\
+\sheetlink{sec:greeksum}{Call Greeks} &
+$\Delta_C=\Phi(d_1)$,\quad $\Gamma=\frac{n(d_1)}{S\sigma\sqrt{\tau}}$,\quad $\nu=Sn(d_1)\sqrt\tau$,\quad $\rho_C=K\tau e^{-r\tau}\Phi(d_2)$,\newline
+$\Theta_C=-\frac{Sn(d_1)\sigma}{2\sqrt\tau}-rKe^{-r\tau}\Phi(d_2)$ per year.\\
+\sheetlink{rmk:totalvol}{At the forward} &
+For $K=F$ and small $w$, $C=P\approx0.4\,Sw$ and $\Delta_C\approx0.5+0.2w$.\\
+\sheetlink{rmk:digitals}{Digitals} &
+A call digital pays cash or stock, worth $e^{-r\tau}\Phi(d_2)$ or $S\Phi(d_1)$ per unit. For any smile, $C_{KK}=e^{-r\tau}\tilde q(K)$, the discounted risk-neutral density.\\
+\sheetlink{sec:dynhedge}{Hedged P\&L} &
+Under continuous delta hedging at a fixed implied volatility, $\dif\Pi-r\Pi\dif t=\tfrac12\Gamma S^2(\sigma_{\mathrm{real}}^2-\sigma_{\mathrm{imp}}^2)\dif t$. With $N$ hedges at the right volatility, the error has SD $\approx0.89\,C/\sqrt N$ at the money (\cref{sec:discretehedge}).\\
+\end{sheetblock}
+
+\begin{sheetblock}{Statistics}{\cref{sec:stats}\quad\reviewlink{stats}}
+\sheetlink{ex:z1}{Quantiles} &
+$z_{0.05}\approx1.645$, $z_{0.025}\approx1.960$, $z_{0.005}\approx2.576$, $\Phi(1)\approx0.841$, $\Phi(2)\approx0.977$, $n(0)\approx0.399$.\\
+\sheetlink{sec:sampling}{Normal sample} &
+$\Var(\bar X)=\sigma^2/n$,\quad $\Var(S^2)=2\sigma^4/(n-1)$,\quad $\sqrt n(\bar X-\mu)/S\sim t_{n-1}$.\\
+\sheetlink{sec:asymptotics}{Delta method} &
+If $\sqrt n(Y_n-\te)\xrightarrow{d}\cN(0,v)$, then
+$\sqrt n(g(Y_n)-g(\te))\xrightarrow{d}\cN(0,g'(\te)^2v)$ for $g$ differentiable at $\te$.\\
+\sheetlink{sec:estimation}{Likelihood} &
+A regular MLE has $\sqrt n(\hat\te-\te)\xrightarrow{d}\cN(0,1/I)$ with $I=-\E[\partial_\te^2\ln f_\te]$ per observation. LR, Wald and score statistics tend to $\chi^2_r$ under $r$ restrictions.\\
+\sheetlink{sec:sharpe}{Sharpe ratio} &
+For i.i.d.\ normal returns, $\SE(\widehat{\SR})\approx\sqrt{(1+\SR^2/2)/n}$, and $\sqrt n\,\widehat{\SR}$ is noncentral $t_{n-1}$ with noncentrality $\sqrt n\,\SR$. At $1$ per year, $80\%$ power takes $6.2$ years. For two small ratios with return correlation $\rho$, $\Var(\widehat{\SR}_1-\widehat{\SR}_2)\approx2(1-\rho)/n$.\\
+\sheetlink{sec:ols}{OLS} &
+$\bhat=(\X^\top\X)^{-1}\X^\top\y$, $s^2=\hat\eps^\top\hat\eps/(n-k)$ and
+$\Cov(\bhat\mid\X)=\sigma^2(\X^\top\X)^{-1}$ under Gauss--Markov. With one regressor and an intercept, $\hat\beta=\hat\rho_{xy}s_y/s_x$ and $R^2=\hat\rho_{xy}^2$.\\
+\sheetlink{thm:fwl}{One slope} &
+Regress $x_j$ on the other regressors and call the residual $\tilde x_j$. Then $\hat\beta_j=\tilde x_j^\top\y/\tilde x_j^\top\tilde x_j$, with variance $\sigma^2/\tilde x_j^\top\tilde x_j$. This is $\mathrm{VIF}_j=1/(1-R_j^2)$ times the variance without the others.\\
+\sheetlink{sec:pca}{PCA} &
+$\Sigma=\sum_i\lambda_i e_i e_i^\top$. For i.i.d.\ noise of unit variance the largest eigenvalue is near $(1+\sqrt{k/T})^2$.\\
+\end{sheetblock}
+
+\newpage
+\section*{Formula sheet \textnormal{\large\itshape\color{Black!65}\enspace continued}}
+\begin{sheetblock}{Time series}{\cref{sec:ts}\quad\reviewlink{ts}}
+\sheetlink{sec:arma}{AR(1)} &
+$r_t-\mu=\phi(r_{t-1}-\mu)+a_t$ has $\rho_\ell=\phi^\ell$, $\Var(r_t)=\sigma_a^2/(1-\phi^2)$ and half-life $\ln(1/2)/\ln\phi$. Sampling an OU process gives $\phi=e^{-\kappa\Delta t}$.\\
+\sheetlink{sec:arma}{MA(1)} &
+$r_t-\mu=a_t-\te a_{t-1}$ has $\rho_1=-\te/(1+\te^2)$, $|\rho_1|\le\tfrac12$ and $\rho_\ell=0$ for $\ell\ge2$.\\
+\sheetlink{sec:stationarity}{White noise} &
+For i.i.d.\ data, $Q(m)=T(T+2)\sum_{\ell=1}^m\hat\rho_\ell^2/(T-\ell)\xrightarrow{d}\chi^2_m$, and each $\hat\rho_\ell$ stays within $\pm1.96/\sqrt T$ with probability near $95\%$.\\
+\sheetlink{sec:unitroot}{Unit roots} &
+The $5\%$ ADF cutoffs are near $-1.95$, $-2.86$, $-3.41$ (no constant, constant, trend). For Engle--Granger with two series and a constant the cutoff is near $-3.34$.\\
+\sheetlink{sec:unitroot}{Variance ratio} &
+$\mathrm{VR}(n)=1+2\sum_{\ell=1}^{n-1}(1-\ell/n)\rho_\ell$. Over $n$ periods the Sharpe ratio is $\sqrt n\,\SR/\sqrt{\mathrm{VR}(n)}$.\\
+\sheetlink{sec:vol}{GARCH(1,1)} &
+With $p=\alpha_1+\beta_1<1$, $\bar\sigma^2=\alpha_0/(1-p)$ and
+$\sigma_h^2(\ell)=\bar\sigma^2+p^{\ell-1}(\sigma_h^2(1)-\bar\sigma^2)$.\\
+\sheetlink{sec:rv}{Realized var.} &
+Price noise of variance $\omega^2$ adds $2n\omega^2$ to the sum of $n$ squared returns. The best $n$ is near $(\sigma^4/4\omega^4)^{1/3}$.\\
+\sheetlink{sec:mts}{Cointegration} &
+In $\Delta x_t=\alpha\beta^\top x_{t-1}+a_t$ with one relation, the spread $\beta^\top x_t$ is an AR(1) with coefficient $1+\beta^\top\alpha$.\\
+\sheetlink{sec:factor}{Factor model} &
+$\Cov(r)=\beta\Sigma_f\beta^\top+D$. The rule $\mathrm{IR}\approx\mathrm{IC}\sqrt{B}$ counts $B$ independent bets.\\
+\end{sheetblock}
+
+\begin{sheetblock}{Market microstructure}{\cref{sec:hft}\quad\reviewlink{hft}}
+\sheetlink{sec:spread}{Spread models} &
+Glosten and Milgrom: $a-b=\mu(V_H-V_L)$ for even odds. Kyle: $\lambda=\sqrt{\Sigma_0}/(2\sigma_u)$. Roll: $s=2\sqrt{-\Cov(\Delta p_t,\Delta p_{t-1})}$.\\
+\sheetlink{sec:fairprice}{Fair price} &
+Size-weighted mid $m^w=Ia+(1-I)b$ with $I=Q^b/(Q^a+Q^b)$. The micro-price is the expected mid in the distant future given the current book.\\
+\sheetlink{sec:costs}{Trading costs} &
+Effective spread is realized spread plus impact, $2d(p-m_t)=2d(p-m_{t+h})+2d(m_{t+h}-m_t)$, where $d=\pm1$ is the side of the initiator.\\
+\sheetlink{sec:impact}{Impact} &
+A parent order of size $Q$ moves the price by about $Y\sigma\sqrt{Q/V}$ and pays two thirds of it on average. Trade until impact equals the predicted move.\\
+\sheetlink{ex:rebate}{Break-even} &
+For wins and losses of one tick, cost $c$ and rebate $r$, the hit rate must reach $\tfrac12+(c-r)/(2\,\text{tick})$.\\
+\end{sheetblock}
+
+\begin{sheetblock}{Stochastic control and execution}{\cref{sec:control}\quad\reviewlink{control}}
+\sheetlink{sec:dpp}{HJB equation} &
+$\partial_tH+\sup_u(\mathcal L^uH+f)=0$ with $H(T,\cdot)=g$. A fill contributes its rate times the change of $H$.\\
+\sheetlink{ex:merton}{Portfolio} &
+CARA utility holds $e^{-r(T-t)}(\mu-r)/(\varrho\sigma^2)$ dollars. Log utility holds the fraction $(\mu-r)/\sigma^2$ of wealth.\\
+\sheetlink{sec:liqMO}{Market orders} &
+For a forced sale, $Q^*(t)/\mathfrak{N}=\sinh(\gamma(T-t))/\sinh(\gamma T)$ with $\gamma=\sqrt{\phi/k}$, and $1-t/T$ at $\phi=0$.\\
+\sheetlink{sec:liqLO}{Limit orders} &
+With fill rate $\lambda e^{-\kappa\delta}$, $\delta^*=1/\kappa+h(t,q)-h(t,q-1)$.\\
+\sheetlink{sec:mm}{Market making} &
+$\delta^{\pm,*}=1/\kappa^\pm+\varepsilon^\pm+h(t,q)-h(t,q\mp1)$. Avellaneda--Stoikov quotes center on $S-q\varrho\sigma^2(T-t)$.\\
+\end{sheetblock}
+
+\begin{sheetblock}{Decentralized finance}{\cref{sec:defi}\quad\reviewlink{defi}}
+\sheetlink{sec:amm}{Pool} &
+For $xy=L^2$, $P=y/x$ and $V=2L\sqrt P$. With fee $f$ and $u=\Delta x/x$, a sale returns $y(1-f)u/(1+(1-f)u)$.\\
+\sheetlink{sec:lvr}{LP losses} &
+A price move by the factor $r$ gives arbitrageurs $V(\sqrt r-1)^2/(2\sqrt r)$, with $V$ at the new price, and an impermanent loss of $2\sqrt r/(1+r)-1$. Over time LVR is $\sigma^2V/8$. The range $[P/c,cP]$ multiplies it by $1/(1-c^{-1/2})$.\\
+\sheetlink{sec:defiother}{Loans} &
+Liquidation starts when $\sum_ic_i\theta_i/D$ falls below one.\\
+\end{sheetblock}
+
+\endgroup

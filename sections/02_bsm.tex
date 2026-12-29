@@ -1,0 +1,366 @@
+\section{Black--Scholes--Merton Formula}\label{sec:bsm}
+\indexresults{bsm}
+A European call pays $(S(T)-K)^+$ at maturity. If the stock finishes above the strike, the buyer receives one share and pays $K$. Both transfers occur on the same event, but the formula for the price contains \emph{two} probabilities. Why?
+
+We first read the formula as the value of these two transfers (\cref{sec:bsmformula}). The binomial tree shows how the probabilities arise, delta hedging identifies the cost of replication, and a change of numeraire explains the weights on the two transfers (\cref{sec:binomial,sec:dh,sec:numeraire}). We then ask which price relationships survive a change of model or the right to exercise early (\cref{sec:parity,sec:american}).
+
+\paragraph{Conventions and references.}
+Write $S=S(t)>0$ for the current stock price, $K>0$ for the strike and $\tau=T-t$ for time to expiry in years. Unless stated otherwise, the stock pays no dividends. Trading is continuous and frictionless, with borrowing and lending at a constant continuously compounded rate $r$. Under the physical measure $\Prob$, the stock follows the geometric Brownian motion of \cref{ex:GBM},
+\begin{equation}\label{eq:pricemodel}
+  \frac{\dif S}{S}=\mu\dif t+\sigma\dif W,
+\end{equation}
+with constant $\mu$ and $\sigma>0$. This choice keeps prices positive and makes the volatility of \emph{percentage} returns independent of the price level. An additive model with constant coefficients would give constant volatility in dollars and allow negative prices. The original papers are \cite{BlackScholes1973,Merton1973}. We follow \cite{Hull,Shreve}.
+
+
+\subsection{The formula and its terms}\label{sec:bsmformula}
+Let $F=Se^{r\tau}$ be the forward price. The log ratio $\ln(F/K)$ measures how far the forward is from the strike, and $w=\sigma\sqrt{\tau}$ is the standard deviation of the log return to expiry.
+
+\begin{theorem}[Black--Scholes--Merton formula]\label{thm:bsm}
+  Under the assumptions above, the prices of a European call and put at $t<T$ are
+  \begin{equation}\label{eq:BSM}
+    \begin{aligned}
+      C &= S\Phi(d_1)-Ke^{-r\tau}\Phi(d_2),\\
+      P &= Ke^{-r\tau}\Phi(-d_2)-S\Phi(-d_1),
+    \end{aligned}
+  \end{equation}
+  where $\Phi$ is the standard normal cdf and
+  \[
+    d_1=\frac{\ln(F/K)}{w}+\frac w2,\qquad
+    d_2=\frac{\ln(F/K)}{w}-\frac w2=d_1-w.
+  \]
+\end{theorem}
+
+\paragraph{What does each term buy?}
+Let $A=\{S(T)>K\}$. Splitting the payoff into $S(T)\ind_A-K\ind_A$ gives two simple claims, often called \textit{digitals}.
+\begin{itemize}
+  \item A \textit{cash-or-nothing} digital pays one dollar on $A$. Its price is $e^{-r\tau}\Phi(d_2)$. Under the risk-neutral measure $\Q$, the conditional mean of $\ln S(T)$ is $\ln F-w^2/2$, so $d_2$ measures how many standard deviations this mean lies above $\ln K$. The probability of exercise is $\Q(A\mid\cF_t)=\Phi(d_2)$. For the physical probability, replace $r$ by $\mu$ in $F$.
+  \item An \textit{asset-or-nothing} digital pays one share on $A$. Its price is $e^{-r\tau}\EQ[S(T)\ind_A\mid\cF_t]=S\Phi(d_1)$. High terminal prices contribute more dollars. Weighting each outcome by the value of its share gives the \textit{stock measure} $\hat{\Prob}$ of \cref{sec:numeraire}, under which $\hat{\Prob}(A\mid\cF_t)=\Phi(d_1)>\Phi(d_2)$.
+\end{itemize}
+
+\begin{example}[A benchmark price and two probabilities]\label{ex:bsmnum}
+  Take $S=K=100$, $r=5\%$, $\sigma=20\%$ and $\tau=1$. Then $d_1=0.35$, $d_2=0.15$ and the two probabilities are approximately $0.6368$ and $0.5596$. The two legs of the call have present values $100\Phi(d_1)\approx63.68$ and $100e^{-0.05}\Phi(d_2)\approx53.23$. Thus
+  \[
+    C\approx10.45,\qquad P\approx5.57,\qquad C-P\approx4.88=100-95.12.
+  \]
+  The last difference checks put--call parity (\cref{sec:parity}). Now set $K=F\approx105.13$. The call and put are \textit{at the money forward} (ATMF), with $d_1=-d_2=0.10$. Both cost $100[2\Phi(0.10)-1]\approx7.97$, close to the estimate $0.4\,S\sigma\sqrt{\tau}=8$ derived in \cref{rmk:totalvol}.
+\end{example}
+
+\begin{remark}[Digitals, delta and the Breeden--Litzenberger formula]\label{rmk:digitals}
+  Change the spot by one dollar, or change the strike by one dollar. Differentiating \eqref{eq:BSM} at fixed volatility gives
+  \[
+    C_S=\Phi(d_1),\qquad C_K=-e^{-r\tau}\Phi(d_2).
+  \]
+  In each calculation the derivatives of the normal cdfs cancel because $S\,n(d_1)=Ke^{-r\tau}n(d_2)$, where $n=\Phi'$. The first derivative is the hedge ratio. The second says that raising the strike marginally costs the holder the price of a cash digital per dollar of increase.
+
+  The strike argument extends beyond BSM. With deterministic rates and a continuous risk-neutral density $\tilde q$ for $S(T)$ conditional on $\cF_t$,
+  \[
+    C(K)=e^{-r\tau}\int_K^\infty (s-K)\tilde q(s)\dif s
+    \quad\Longrightarrow\quad
+    C_{KK}(K)=e^{-r\tau}\tilde q(K).
+  \]
+  Thus an entire curve of call prices at one expiry determines the density. A butterfly with equally spaced strikes costs $C(K-h)-2C(K)+C(K+h)\ge0$ by its nonnegative payoff. Dividing by $h^2$ estimates the discounted density. With a volatility smile, use prices along the observed curve, allowing implied volatility to vary with strike.
+\end{remark}
+
+\paragraph{Why volatility enters the price.}
+The stock hedge removes the option's first-order exposure to both the drift and the random price change. Curvature leaves a second-order contribution, proportional to accumulated squared returns. It produces the volatility term in \cref{sec:dh} and the hedging gains and losses in \cref{sec:dynhedge}.
+
+\begin{remark}[Dividends, currencies and futures]\label{rmk:dividends}
+  A stock paying a continuous yield $q$ has risk-neutral price drift $r-q$ because its total return includes dividends. The forward becomes $F=Se^{(r-q)\tau}$. Merton's formula uses this $F$ in $d_1,d_2$ and replaces $S$ in the receipt term by the prepaid forward $Se^{-q\tau}$,
+  \[
+    C=Se^{-q\tau}\Phi(d_1)-Ke^{-r\tau}\Phi(d_2)
+     =e^{-r\tau}\big[F\Phi(d_1)-K\Phi(d_2)\big].
+  \]
+  For currency options $q$ is the foreign short rate and $r$ the domestic rate. For a premium-paid option on a log-normal futures price, Black's formula is the last expression with $F$ equal to the quoted futures price and $w$ its total volatility to option expiry.
+\end{remark}
+
+
+\subsection{Derivation by binomial trees}\label{sec:binomial}
+Over a step of length $h$, the stock moves to $Su$ or $Sd$ and a claim pays $V_u$ or $V_d$. To hedge one short claim, hold enough shares to equalize the two outcomes,
+\[
+  \Delta Su-V_u=\Delta Sd-V_d
+  \quad\Longrightarrow\quad
+  \Delta=\frac{V_u-V_d}{S(u-d)}.
+\]
+The common payoff must equal the future value of the initial investment, $(\Delta S-V)e^{rh}$. Solving for $V$ gives
+\begin{equation}\label{eq:pf1}
+  V=e^{-rh}\big[pV_u+(1-p)V_d\big],\qquad
+  p=\frac{e^{rh}-d}{u-d}.
+\end{equation}
+No arbitrage requires $0<d<e^{rh}<u$ for a strictly positive stock. If $e^{rh}\ge u$, one can short the stock and lend the proceeds. If $e^{rh}\le d$, one can borrow to buy the stock. Between these bounds, $0<p<1$ and the expected gross stock return under $p$ is $e^{rh}$.
+
+\begin{remark}[Risk preferences and replication]
+  Take $S=K=100$, $u=1.2$, $d=0.8$ and $r=0$. A call pays $20$ or $0$. Holding half a share and borrowing $40$ reproduces both outcomes at a cost of $10$. The physical chance of an up move might be $70\%$. The hedge still costs $10$, equal to the expected payoff under $p=1/2$. Investors' views can affect today's stock price. Given that price and the two possible moves, replication fixes the derivative price.
+\end{remark}
+
+\paragraph{Many steps.}
+Divide $[0,T]$ into $n$ steps of length $h=T/n$. The Cox--Ross--Rubinstein (CRR) choice
+\[
+  u=e^{\sigma\sqrt h},\qquad d=e^{-\sigma\sqrt h}
+\]
+gives $ud=1$, so an up move followed by a down move returns to the starting price. At step $j$ there are only $j+1$ distinct prices. For sufficiently small $h$, the probability in \eqref{eq:pf1} gives the required variance to first order,
+\[
+  \Var_{\Q}\!\left(\frac{S(t+h)}{S(t)}\right)
+  =p(1-p)(u-d)^2=\sigma^2 h+O(h^2).
+\]
+Price each node by working backward from the terminal payoffs (\cref{fig:bintree}).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+    >=Stealth,
+    node/.style={circle, draw=Accent!75, fill=Tint, inner sep=1.5pt, minimum size=22pt, font=\scriptsize},
+    lbl/.style={font=\scriptsize, text=Black!75}
+  ]
+    \node[node] (n00) at (0, 0) {$S_0$};
+    \node[node] (n11) at (3.0, 1.05) {$S_0 u$};
+    \node[node] (n10) at (3.0, -1.05) {$S_0 d$};
+    \node[node] (n22) at (6.2, 2.0) {$S_0 u^2$};
+    \node[node] (n21) at (6.2, 0) {$S_0 ud$};
+    \node[node] (n20) at (6.2, -2.0) {$S_0 d^2$};
+
+    \draw[->, Accent!70] (n00) -- node[above left, lbl] {$p$} (n11);
+    \draw[->, Accent!70] (n00) -- node[below left, lbl] {$1-p$} (n10);
+    \draw[->, Accent!70] (n11) -- node[above left, lbl] {$p$} (n22);
+    \draw[->, Accent!70] (n11) -- node[above right, lbl, pos=0.65] {$1-p$} (n21);
+    \draw[->, Accent!70] (n10) -- node[below right, lbl, pos=0.65] {$p$} (n21);
+    \draw[->, Accent!70] (n10) -- node[below left, lbl] {$1-p$} (n20);
+
+    \node[lbl, anchor=west] at (6.8, 2.0) {$V_{uu} = g(S_0 u^2)$};
+    \node[lbl, anchor=west] at (6.8, 0)   {$V_{ud} = g(S_0)$};
+    \node[lbl, anchor=west] at (6.8, -2.0) {$V_{dd} = g(S_0 d^2)$};
+
+    \node[lbl, text=Black!55] at (0, -2.55) {$t = 0$};
+    \node[lbl, text=Black!55] at (3.0, -2.55) {$t = h$};
+    \node[lbl, text=Black!55] at (6.2, -2.55) {$t = 2h$};
+
+    \draw[<-, dashed, Crimson!80] (0.5, -2.9) -- node[below, lbl, text=Crimson!85] { $V = e^{-rh}(pV_u + (1-p)V_d)$} (5.7, -2.9);
+  \end{tikzpicture}
+  \caption{Two CRR steps with $S_0=S(0)$ and terminal payoff $g$. Either order of the two opposite moves leads to the middle node, so its value is computed only once.}
+  \label{fig:bintree}
+\end{figure}
+
+\paragraph{Two binomial tails.}
+After $j$ up moves in $n$ steps, the final price is $S(0)u^jd^{n-j}$. A call finishes in the money when
+\[
+  j>\alpha=\frac n2-\frac{\ln(S(0)/K)}{2\sigma\sqrt h}.
+\]
+Write $B_n(a)$ for the probability of more than $\alpha$ successes in $n$ independent trials of success probability $a$. The discounted strike payment is $Ke^{-rT}B_n(p)$. For the share received, multiply each path probability by the discounted growth of the stock. This changes the up and down weights to
+\[
+  p'=pue^{-rh},\qquad 1-p'=(1-p)de^{-rh}.
+\]
+They sum to one by \eqref{eq:pf1}. Thus the share contributes $S(0)B_n(p')$ and the call costs
+\[
+  C_n=S(0)B_n(p')-Ke^{-rT}B_n(p).
+\]
+The two probabilities in BSM are already present in the tree. To see the limit, expand about $h=0$,
+\[
+  p=\frac12+\frac{r-\sigma^2/2}{2\sigma}\sqrt h+O(h),\qquad
+  p'=\frac12+\frac{r+\sigma^2/2}{2\sigma}\sqrt h+O(h).
+\]
+For $a=p$ or $p'$, the binomial central limit theorem gives
+$B_n(a)=\Phi((na-\alpha)/\sqrt{na(1-a)})+o(1)$ as $n\to\infty$. Substitution gives $B_n(p)\to\Phi(d_2)$ and $B_n(p')\to\Phi(d_1)$, yielding \eqref{eq:BSM} at $t=0$ \cite[Ch.~13, Appendix]{Hull}.
+
+\begin{remark}[Where the log-price correction comes from]\label{rmk:logbi}
+  Consider a second tree with $r=0$ and $n$ steps per year. Each step multiplies the stock by $1+\sigma X_j/\sqrt n$, with $X_j=\pm1$ equally likely and $n>\sigma^2$. Expanding the logarithm and using $X_j^2=1$ gives
+  \[
+    \ln\frac{S_n(T)}{S(0)}
+    =\frac{\sigma}{\sqrt n}\sum_{j=1}^{\lfloor nT\rfloor}X_j
+      -\frac{\sigma^2\lfloor nT\rfloor}{2n}+O(n^{-1/2})
+    \ \xrightarrow{d}\ \sigma W(T)-\frac12\sigma^2 T.
+  \]
+  The first term is the random walk of \cref{sec:bm}. The second accumulates a small loss in log growth on \emph{every} step, up or down. This is the It\^o correction for $\ln S$.
+\end{remark}
+
+
+\subsection{Derivation by delta hedging}\label{sec:dh}
+In the tree, the hedge ratio is a difference quotient. As the two stock prices approach each other, it becomes a derivative. Suppose a European claim with terminal payoff $g(S(T))$ has price $f(t,S)$ smooth for $t<T$. Under \eqref{eq:pricemodel}, It\^o's lemma gives
+\[
+  \dif f=\left(f_t+\mu S f_S+\frac12\sigma^2 S^2 f_{SS}\right)\dif t
+           +\sigma S f_S\dif W.
+\]
+To replicate the claim, hold $\Delta$ shares and invest the balance $f-\Delta S$ in the money market. A self-financing strategy must satisfy
+\[
+  \dif f=\Delta\dif S+r(f-\Delta S)\dif t.
+\]
+Buying more shares reduces the cash balance by their cost. This is why the trading gain is $\Delta\dif S$, while the change in the value of the stock position alone is $\dif(\Delta S)$.
+
+Matching the Brownian terms gives $\Delta=f_S$. The physical drift $\mu S f_S$ then cancels, and the $\dif t$ terms give the equation below.
+
+\begin{theorem}[Black--Scholes--Merton PDE]\label{thm:bsmpde}
+  For a European claim as above with no intermediate payments, the price satisfies
+  \begin{equation}\label{eq:bsmpde}
+    f_t+rS f_S+\frac12\sigma^2 S^2 f_{SS}=rf,\qquad t<T,\quad S>0,
+  \end{equation}
+  with terminal payoff $f(T,S)=g(S)$.
+\end{theorem}
+
+The contract enters through the terminal and boundary conditions. A call has $g(S)=(S-K)^+$, $f(t,0)=0$ and $f(t,S)-(S-Ke^{-r\tau})\to0$ as $S\to\infty$. Its solution is the call in \eqref{eq:BSM}.
+
+\begin{remark}[Feynman--Kac and the hedge]\label{rmk:FK}
+  Under $\Q$ the stock drift is $r$. Applying It\^o's lemma to a solution of \eqref{eq:bsmpde} gives
+  \[
+    \dif\big(e^{-rt}f(t,S)\big)=e^{-rt}\sigma S f_S\dif\tilde W.
+  \]
+  If this stochastic integral is a true martingale, as for the call with bounded delta, conditional expectation gives $f(t,S)=e^{-r\tau}\EQ[g(S(T))\mid\cF_t]$. Conversely, for continuous payoffs of polynomial growth, this expectation gives the unique solution with polynomial growth. This instance of the Feynman--Kac formula connects the PDE to \eqref{eq:rnpf} and the binomial approximation. The diffusion coefficient also identifies the martingale representation in \cref{sec:hedging} and recovers the hedge $\Delta=f_S$.
+\end{remark}
+
+\practice The formula has one input that cannot be observed, the volatility over the life of the option. Traders invert it and quote a price as the volatility that reproduces it (\cref{def:impvol}). The formula then serves as a unit of quotation and a source of hedge ratios. Nobody has to believe it as a law for the stock. The hedge itself is adjusted at discrete times and pays trading costs. \Cref{sec:discretehedge} estimates the effect on the replication.
+
+
+\subsection{Derivation by change of numeraire}\label{sec:numeraire}
+Risk-neutral pricing reduces the calculation to
+\[
+  C=e^{-r\tau}\EQ[(S(T)-K)^+\mid\cF_t],\qquad
+  \ln S(T)\mid\cF_t\sim\cN(\ln F-w^2/2,w^2)\quad\text{under }\Q.
+\]
+One way to evaluate the expectation is to shift a normal density. The same shift has a financial interpretation.
+
+\begin{remark}[Log-normal call lemma]\label{rmk:lncall}
+  If $\ln V\sim\cN(m,w^2)$ with $w>0$, then
+  \[
+    \E[(V-K)^+]=\E[V]\Phi(d_1)-K\Phi(d_2),\qquad
+    d_{1,2}=\frac{\ln(\E[V]/K)}{w}\pm\frac w2.
+  \]
+  Indeed, for $V=e^{m+wZ}$ with $Z$ standard normal, $V>K$ exactly when $Z>-d_2$. The strike contributes $K\Phi(d_2)$. Completing the square gives
+  \[
+    e^{m+wz}n(z)=e^{m+w^2/2}n(z-w)=\E[V]\,n(z-w).
+  \]
+  Integrating over $z>-d_2$ gives $\E[V]\Phi(d_2+w)=\E[V]\Phi(d_1)$. For the stock, use the conditional mean $F$ and discount the result to recover \eqref{eq:BSM}. The lemma also works for a call on $S(T)^2$.
+\end{remark}
+
+\paragraph{Counting wealth in shares.}
+Let $B(u)=e^{ru}$ be the money market account. To use the stock as numeraire, define the stock measure $\hat{\Prob}$ by its density process
+\[
+  L(u)=\left.\frac{\dif\hat{\Prob}}{\dif\Q}\right|_{\cF_u}
+  =\frac{S(u)/B(u)}{S(0)/B(0)}
+  =\exp\!\left(\sigma\tilde W(u)-\frac12\sigma^2 u\right).
+\]
+This is a positive $\Q$-martingale starting at one. Looking forward from $t$, the appropriate weight is the \emph{ratio} $L(T)/L(t)=e^{-r\tau}S(T)/S(t)$, with conditional mean one. For $A=\{S(T)>K\}$ this gives
+\[
+  e^{-r\tau}\EQ[S(T)\ind_A\mid\cF_t]
+   = S(t)\EQ\!\left[\frac{L(T)}{L(t)}\ind_A\,\Big|\,\cF_t\right]
+   = S(t)\hat{\Prob}(A\mid\cF_t).
+\]
+By \cref{thm:girsanov} with $\Theta=-\sigma$, the process $\hat W(u)=\tilde W(u)-\sigma u$ is Brownian under $\hat{\Prob}$. Substituting in the log-price dynamics gives
+\[
+  \dif\ln S=(r-\sigma^2/2)\dif t+\sigma\dif\tilde W
+           =(r+\sigma^2/2)\dif t+\sigma\dif\hat W.
+\]
+The mean of the terminal log price increases by $\sigma^2\tau$, or $w$ standard deviations. Thus $\hat{\Prob}(A\mid\cF_t)=\Phi(d_2+w)=\Phi(d_1)$. The density ratio does exactly what the change from $p$ to $p'$ did in the tree.
+
+More generally, let $N$ be a strictly positive self-financing portfolio such that $N/B$ is a true $\Q$-martingale. Use its normalized discounted value as the density process for $\Prob^N$. Any claim priced by \eqref{eq:rnpf} then satisfies
+\[
+  \frac{V(t)}{N(t)}=\E^N\!\left[\frac{V(T)}{N(T)}\,\Big|\,\cF_t\right].
+\]
+For an option to exchange one stock for another, measuring both in shares of the stock delivered reduces the payoff to a call on a price ratio. With jointly log-normal stocks of constant volatilities and correlation, \cref{rmk:lncall} applies under that stock measure. Choosing a zero-coupon bond maturing at $T$ gives the $T$-forward measure.
+
+
+\subsection{Put--call parity}\label{sec:parity}
+How much of the formula can we check without estimating volatility? Compare two portfolios at expiry. A call plus a bond paying $K$ delivers $(S(T)-K)^++K$. A put plus one share delivers $(K-S(T))^++S(T)$. Each pays $\max\{S(T),K\}$ in every state, so their prices must agree.
+
+\begin{theorem}[Put--call parity]\label{thm:parity}
+  European options on the same non-dividend-paying stock with common strike $K$ and expiry $T$ satisfy
+  \begin{equation}\label{eq:parity}
+    C-P=S-Ke^{-r\tau}=e^{-r\tau}(F-K).
+  \end{equation}
+  With constant dividend yield $q$, replace $S$ by $Se^{-q\tau}$ and set $F=Se^{(r-q)\tau}$. For American options without dividends and with $r\ge0$, parity becomes a pair of bounds,
+  \[
+    S-K\le C_{\mathrm{Am}}-P_{\mathrm{Am}}\le S-Ke^{-r\tau}.
+  \]
+\end{theorem}
+
+A long call and short put replicate a forward with delivery price $K$. Its \emph{value} is zero precisely when $K$ equals the current forward \emph{price} $F$. If parity fails, buy the cheaper portfolio and sell the dearer one. Rearranging gives two familiar strategies,
+\[
+  \underbrace{S+P}_{\text{protective put}}=C+Ke^{-r\tau},\qquad
+  \underbrace{S-C}_{\text{covered call}}=Ke^{-r\tau}-P.
+\]
+
+Without dividends, parity and the payoff bounds give
+\[
+  (S-Ke^{-r\tau})^+\le C\le S,\qquad
+  (Ke^{-r\tau}-S)^+\le P\le Ke^{-r\tau}.
+\]
+An American put can pay sooner, so its upper bound for $r\ge0$ is $K$. To see the lower American parity bound, hold a call and $K$ in cash against a short put and a short share. On early assignment, pay $K$ for a share to close the short. If the put survives to expiry, the cash and call still cover both obligations. The upper bound follows from $P_{\mathrm{Am}}\ge P$ and $C_{\mathrm{Am}}=C$ under these assumptions (\cref{rmk:earlyex}).
+
+\begin{remark}[Parity as a check on Greeks and implied volatility]\label{rmk:paritycons}
+  Differentiating \eqref{eq:parity} at zero dividend yield gives
+  \[
+    \Delta_P=\Delta_C-1,\qquad \Gamma_P=\Gamma_C,\qquad \nu_P=\nu_C.
+  \]
+  The spot and volatility sensitivities are defined in \cref{sec:greeksum}. When both European prices admit implied volatilities, parity forces them to agree under identical inputs. A discrepancy in quotes calls for checking bid--ask spreads, dividends, exercise style and financing assumptions before inferring an arbitrage.
+\end{remark}
+
+
+\subsection{American options}\label{sec:american}
+An American option adds a decision at every date. Is the immediate payoff worth more than the right to wait? A decision time $\eta$ must be a stopping time, so $\{\eta\le u\}\in\cF_u$ for each $u$. In the complete market above, an option with exercise payoff $g(S)$ is worth
+\[
+  V(0)=\sup_{0\le\eta\le T}\EQ[e^{-r\eta}g(S(\eta))],
+\]
+where the supremum ranges over stopping times. On a binomial tree, apply one extra comparison at each step of the backward recursion,
+\[
+  V=\max\!\left\{g(S),\ e^{-rh}\big[pV_u+(1-p)V_d\big]\right\}.
+\]
+
+\paragraph{The put exercise boundary.}
+For a non-dividend stock and $r>0$, exercise a put when $S\le S^*(t)$ and continue when $S>S^*(t)$. In the continuation region $V$ satisfies \eqref{eq:bsmpde}. At the unknown boundary before expiry, the value and slope join the payoff smoothly,
+\[
+  V(t,S^*(t))=K-S^*(t),\qquad V_S(t,S^*(t))=-1.
+\]
+These are \textit{value matching} and \textit{smooth pasting}. The boundary has no elementary closed form. Binomial trees, finite differences and approximations to the premium $V_{\mathrm{Am}}-V_{\mathrm{Eu}}$, such as \cite{BaroneAdesiWhaley}, provide practical ways to price the option.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{pic/american-put.pdf}
+  \caption{One-year puts with $K=100$ and $r=6\%$. At $\sigma=25\%$ the American value meets intrinsic value near $S=77$ today. The European put can trade below intrinsic value. On the right, a spot of $70$ today calls for exercise at $25\%$ volatility and continuation at $40\%$. The curves are numerical CRR estimates.}
+  \label{fig:amput}
+\end{figure}
+
+\begin{remark}[When is early exercise optimal?]\label{rmk:earlyex}
+  For a non-dividend stock, parity gives
+  \[
+    C-(S-K)=P+K(1-e^{-r\tau}).
+  \]
+  At $r\ge0$, a call holder who waits until expiry keeps the downside protection and defers payment of the strike. Both benefits are nonnegative, so early exercise adds no value. In BSM, $P>0$ even at $r=0$. With discrete dividends, exercise just before an ex-dividend date can be worthwhile if the dividend outweighs the benefits of waiting.
+
+  Exercising a put collects $K$ immediately. Deep in the money, the interest on $K$ can outweigh the benefit of waiting. Higher rates or lower volatility tend to raise $S^*(t)$, which approaches $K$ at expiry for $r>0$ (\cref{fig:amput}).
+\end{remark}
+
+\begin{example}[An early-exercise premium in two steps]
+  Use \cref{fig:bintree} with $S(0)=K=100$, $u=1.25$, $d=0.8$ and $e^{rh}=1.025$. Then $p=1/2$. Only the bottom terminal node pays on the put, with $K-S(T)=36$. After one down move, the stock is at $80$. Compare
+  \[
+    \text{exercise}=100-80=20,\qquad
+    \text{continue}=\frac{0.5(0)+0.5(36)}{1.025}\approx17.56.
+  \]
+  Exercise wins even though the next down move could raise the payoff to $36$. After an up move the put is worthless in either terminal state. Stepping back to today gives
+  \[
+    P_{\mathrm{Am}}=\frac{0.5(20)}{1.025}\approx9.76,\qquad
+    P_{\mathrm{Eu}}=\frac{0.25(36)}{1.025^2}\approx8.57.
+  \]
+  The premium is the discounted benefit at the down node, $0.5(20-17.56)/1.025\approx1.19$.
+\end{example}
+
+\begin{recap}{bsm}{Black--Scholes--Merton}
+  \begin{itemize}[leftmargin=*]
+    \item \textit{European prices.} With no dividends, $F=Se^{r\tau}$, $w=\sigma\sqrt\tau$ and $d_{1,2}=\ln(F/K)/w\pm w/2$. Then $C=S\Phi(d_1)-Ke^{-r\tau}\Phi(d_2)$ and $P=C-S+Ke^{-r\tau}$. With yield $q$, use $Se^{-q\tau}$ in place of $S$ throughout.
+    \item \textit{Two transfers.} The share is weighted by the stock-measure probability $\Phi(d_1)$ and the strike by the risk-neutral probability $\Phi(d_2)$. With a continuous density, $C_{KK}=e^{-r\tau}\tilde q(K)$.
+    \item \textit{Replication.} The binomial hedge becomes $\Delta=f_S$. Self-financing gives $f_t+rSf_S+\frac12\sigma^2 S^2 f_{SS}=rf$. Feynman--Kac connects this PDE with the discounted risk-neutral expectation.
+    \item \textit{Early exercise.} Compare exercise and continuation at each node. For $r\ge0$ and no dividends, waiting is optimal for a call. A deep in-the-money put can benefit from exercise when $r>0$.
+  \end{itemize}
+\end{recap}
+
+\begin{review}
+  \qa{For $S=100$, $\sigma=20\%$ and $\tau=1$, what is the approximate ATMF call price with no dividends?}
+     {$0.4\,S\sigma\sqrt{\tau}=8$. Parity gives the same price for the put.}
+  \qa{Which probability prices a one-dollar digital call?}
+     {Discount $\Phi(d_2)$ to get $e^{-r\tau}\Phi(d_2)$. The stock measure weights high terminal prices more heavily and gives $\Phi(d_1)$ for the share transfer.}
+  \qa{Where does the physical drift disappear in the hedge?}
+     {Choosing $\Delta=f_S$ matches the entire linear term $f_S\dif S$, including both $\mu S\dif t$ and the Brownian shock.}
+  \qa{When does a longer expiry raise the European call price?}
+     {At fixed $S,K,\sigma$ with no dividends and $r\ge0$, extra time increases total volatility and weakly reduces the present cost of the strike. Dividends or negative rates can reverse the result.}
+  \qa{How would you price a call on $S(T)^2$?}
+     {Use \cref{rmk:lncall} with mean $S^2 e^{(2r+\sigma^2)\tau}$ and log standard deviation $2\sigma\sqrt\tau$, then discount by $e^{-r\tau}$.}
+  \qa{A European call trades below $S-Ke^{-r\tau}$ with no dividends. What is the arbitrage?}
+     {Buy the call, short one share and lend $Ke^{-r\tau}$. This generates cash now and leaves $(K-S(T))^+\ge0$ at expiry.}
+  \qa{Why does a positive interest rate favor early exercise of a deep in-the-money put?}
+     {Exercise collects the strike sooner. A call holder pays the strike, so the same incentive favors waiting.}
+\end{review}
